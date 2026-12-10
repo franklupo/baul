@@ -4,7 +4,8 @@
 # The targets of baul. The name is the folder of the sysroot (targets/<name>); `triple` is what
 # `clang --target=` takes and the name of its config file (bin/<triple>.cfg); `runtime` is the folder
 # of the compiler-rt libraries (lib/clang/<major>/lib/<runtime>), the triple as clang normalizes it;
-# `libc` names the recipe and the config template (cfg/<libc>.cfg).
+# `libc` names the recipe and the config template (cfg/<libc>.cfg); `arch` is the architecture as
+# the libc names it (llvm-mingw's builtins, macos-minimal-sdk's folders); `min` is the oldest macOS.
 
 [linux-x64]
 triple = "x86_64-unknown-linux-musl"
@@ -12,11 +13,48 @@ runtime = "x86_64-unknown-linux-musl"
 libc = "musl"
 arch = "x86_64"
 
+[linux-x86]
+triple = "i686-unknown-linux-musl"
+runtime = "i686-unknown-linux-musl"
+libc = "musl"
+arch = "i386"
+
+[linux-arm64]
+triple = "aarch64-unknown-linux-musl"
+runtime = "aarch64-unknown-linux-musl"
+libc = "musl"
+arch = "aarch64"
+
+[linux-arm]
+triple = "armv7-unknown-linux-musleabihf"
+runtime = "armv7-unknown-linux-musleabihf"
+libc = "musl"
+arch = "arm"
+
 [windows-x64]
 triple = "x86_64-w64-mingw32"
 runtime = "x86_64-w64-windows-gnu"
 libc = "mingw"
 arch = "x86_64"
+
+[windows-x86]
+triple = "i686-w64-mingw32"
+runtime = "i686-w64-windows-gnu"
+libc = "mingw"
+arch = "i386"
+
+[windows-arm64]
+triple = "aarch64-w64-mingw32"
+runtime = "aarch64-w64-windows-gnu"
+libc = "mingw"
+arch = "aarch64"
+
+[macos-x64]
+triple = "x86_64-apple-macos"
+runtime = "darwin"
+libc = "darwin"
+arch = "x86_64"
+min = "10.15"
 
 [macos-arm64]
 triple = "arm64-apple-macos"

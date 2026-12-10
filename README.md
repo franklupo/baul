@@ -7,15 +7,15 @@ compiles to C, and works on its own too.
 
 *Baül* is "trunk" in the dialect of Brescia: everything you need for the journey, in one box.
 
-Status: prototype (step 1), 3 targets and 3 hosts.
+Status: prototype, the 9 targets of Maola and 3 hosts.
 
 ## Targets
 
 | Name | Triple | libc |
 |---|---|---|
-| linux-x64 | `x86_64-unknown-linux-musl` | musl, static |
-| windows-x64 | `x86_64-w64-mingw32` | mingw-w64 (UCRT), static |
-| macos-arm64 | `arm64-apple-macos` | headers of Apple's open source releases, libSystem.tbd generated from them |
+| linux-x64, linux-x86, linux-arm64, linux-arm | `x86_64-`, `i686-`, `aarch64-unknown-linux-musl`, `armv7-unknown-linux-musleabihf` | musl, static |
+| windows-x64, windows-x86, windows-arm64 | `x86_64-`, `i686-`, `aarch64-w64-mingw32` | mingw-w64 (UCRT), static |
+| macos-x64, macos-arm64 | `x86_64-`, `arm64-apple-macos` | headers of Apple's open source releases, libSystem.tbd generated from them |
 
 Hosts: windows-x64, linux-x64, macos-arm64.
 

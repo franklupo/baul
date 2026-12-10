@@ -80,8 +80,14 @@ jobs:
         with:
           name: baul-${{ matrix.host }}
           path: dist
-      - name: Compile for every target, run the native one
+      - name: qemu-user, to run the arm Linux targets
+        if: matrix.host == 'linux-x64'
+        run: sudo apt-get update -q && sudo apt-get install -yq qemu-user-static
+      - name: Compile for every target, run those this machine can run
         run: bash tests/test.sh ${{ matrix.host }} dist/baul-*-${{ matrix.host }}.tar.xz
       - name: Check libSystem.tbd against Xcode's SDK
         if: matrix.host == 'macos-arm64'
-        run: python3 tests/check-libsystem.py work/test-macos-arm64/baul-*/targets/macos-arm64/usr/lib/libSystem.tbd
+        run: |
+          for target in macos-arm64 macos-x64; do
+            python3 tests/check-libsystem.py work/test-macos-arm64/baul-*/targets/$target/usr/lib/libSystem.tbd
+          done

@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Corsinvest Srl
 #
 # test.sh HOST ARCHIVE: unpacks the archive of HOST, compiles every test of tests/c for every target with
-# nothing but `clang --target=<triple>`, and runs the programs of the target HOST itself is.
+# nothing but `clang --target=<triple>`, and runs those this machine can run (runs_here).
 # It runs on bash 3.2 too (macOS): no mapfile, no associative arrays.
 
 set -euo pipefail
@@ -25,6 +25,18 @@ toml_get() {
             print value
             exit
         }' "$1"
+}
+
+# runs_here TARGET: whether this machine runs the programs of TARGET: its own, the 32 bit ones of the
+# same family, x64 macOS under Rosetta, and the arm Linux ones through qemu-user when binfmt has it.
+runs_here() {
+    case $host:$1 in
+        "$host:$host" | linux-x64:linux-x86 | windows-x64:windows-x86) return 0 ;;
+        macos-arm64:macos-x64) arch -x86_64 /usr/bin/true 2> /dev/null ;;
+        linux-x64:linux-arm64) [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] ;;
+        linux-x64:linux-arm) [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] ;;
+        *) return 1 ;;
+    esac
 }
 
 tar -xJf "$archive" -C "$work"
@@ -49,7 +61,7 @@ for target in $targets; do
             continue
         fi
         echo "ok   compile $target $test ($(($(date +%s) - start)) s, $(wc -c < "$out" | tr -d ' ') bytes)"
-        if [ "$target" = "$host" ]; then
+        if runs_here "$target"; then
             status=0
             result=$("$out") || status=$?
             if [ $status = 0 ] && [ "$result" = "ok $test" ]; then
