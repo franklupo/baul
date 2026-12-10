@@ -5,6 +5,7 @@
 # and the clang that builds the targets (the Linux x64 one of the pinned LLVM release).
 
 set -euo pipefail
+shopt -s inherit_errexit
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORK=${BAUL_WORK:-$ROOT/work}
@@ -66,7 +67,8 @@ extract() {
     mkdir -p "$dest"
     local flags=(-x -f "$archive" -C "$dest" --strip-components=1)
     case $archive in
-        *.zst) flags+=(--zstd) ;;
+        # LLVM's releases use a 1 GiB zstd window: decoding it needs --long=31.
+        *.zst) flags+=(--use-compress-program="zstd -d --long=31") ;;
     esac
     if [ $# -gt 0 ]; then
         flags+=(--wildcards --no-anchored "$@")
