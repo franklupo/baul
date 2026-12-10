@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# mingw.sh TARGET: the mingw-w64 sysroot of TARGET in out/targets/TARGET/<triple>/{include,lib}, taken
+# from an llvm-mingw release (mingw-w64 with UCRT, winpthreads), and its compiler-rt builtins. Clang's
+# MinGW driver reads <sysroot>/<triple>/include and <sysroot>/<triple>/lib when it cross compiles.
+
+source "$(dirname "$0")/lib.sh"
+
+name=$1
+triple=$(target "$name" triple)
+runtime=$(target "$name" runtime)
+arch=$(target "$name" arch)
+[ "$(target "$name" libc)" = mingw ] || fail "$name is not a mingw target"
+
+src=$WORK/src/llvm-mingw-$(version llvm-mingw version)
+if [ ! -d "$src/$triple" ]; then
+    rm -rf "$src"
+    extract "$(fetch "$(version llvm-mingw url)" "$(version llvm-mingw sha256)")" "$src" \
+        --exclude='*/bin/*' --exclude='*/share/*'
+fi
+
+dest=$OUT/targets/$name/$triple
+rm -rf "$OUT/targets/$name"
+mkdir -p "$dest"
+# The headers of every mingw target are in generic-w64-mingw32/include, linked from each <triple>/include:
+# copied here as files, so the archive carries no link.
+cp -rL "$src/$triple/include" "$dest/include" 2>/dev/null || cp -rL "$src/generic-w64-mingw32/include" "$dest/include"
+cp -rL "$src/$triple/lib" "$dest/lib"
+# Only static libraries and import libraries: the DLLs of the toolchain itself stay out.
+find "$dest/lib" -type f ! -name '*.a' ! -name '*.o' -delete
+
+builtins=$(find "$src/lib/clang" -name "libclang_rt.builtins-$arch.a" | head -n 1)
+[ -n "$builtins" ] || fail "no compiler-rt builtins for $arch in llvm-mingw"
+mkdir -p "$OUT/resource/lib/$runtime"
+cp "$builtins" "$OUT/resource/lib/$runtime/libclang_rt.builtins.a"
+
+mkdir -p "$OUT/licenses/llvm-mingw"
+for file in "$src"/LICENSE* "$src"/COPYING*; do
+    [ -f "$file" ] && cp "$file" "$OUT/licenses/llvm-mingw/"
+done
+log "mingw sysroot of $name in $dest"

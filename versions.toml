@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# Every input of baul, pinned: nothing is downloaded without its sha256.
+
+[baul]
+version = "0.1.0"
+
+[llvm]
+version = "23.1.5"
+major = "23"
+source_url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/llvm-project-23.1.5.src.tar.xz"
+source_sha256 = "fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e"
+
+# The clang and lld of each host, from the official LLVM release.
+[host.windows-x64]
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst"
+sha256 = "b2be33385ddc86e83511417a060de927ae8b09d1f3017cc3cdce5c73cd5029d7"
+exe = ".exe"
+
+[host.linux-x64]
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst"
+sha256 = "c3107384835f788768f614db610e87fba7077f125ca950eb02a78bab0a308065"
+exe = ""
+
+[host.macos-arm64]
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-macOS-ARM64.tar.zst"
+sha256 = "503de30ef90311e0b143623801b19af2250adac6d69faed65ad0051170202e3b"
+exe = ""
+
+# musl 1.2.6 with the patches of its security advisories (recipes/patches/musl).
+[musl]
+version = "1.2.6"
+url = "https://musl.libc.org/releases/musl-1.2.6.tar.gz"
+sha256 = "d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a"
+
+# mingw-w64 (UCRT) headers, CRT, winpthreads and compiler-rt builtins, built by llvm-mingw.
+[llvm-mingw]
+version = "20261202"
+url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz"
+sha256 = "a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b"
+
+# macOS headers from Apple's open source releases (APSL 2.0 and BSD) and the list of libSystem symbols.
+[macos-minimal-sdk]
+version = "f692f37e1f8a665cabcf876fd069ec219b158586"
+url = "https://github.com/tinygo-org/macos-minimal-sdk/archive/f692f37e1f8a665cabcf876fd069ec219b158586.tar.gz"
+sha256 = "0d4a6a531b72be844fc775f46b7175e9d22109fbbf902e0868165f0f67ff5ac5"
+libsystem_version = "1439.141.1"

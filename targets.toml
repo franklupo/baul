@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# The targets of baul. The name is the folder of the sysroot (targets/<name>); `triple` is what
+# `clang --target=` takes and the name of its config file (bin/<triple>.cfg); `runtime` is the folder
+# of the compiler-rt libraries (lib/clang/<major>/lib/<runtime>), the triple as clang normalizes it;
+# `libc` names the recipe and the config template (cfg/<libc>.cfg).
+
+[linux-x64]
+triple = "x86_64-unknown-linux-musl"
+runtime = "x86_64-unknown-linux-musl"
+libc = "musl"
+arch = "x86_64"
+
+[windows-x64]
+triple = "x86_64-w64-mingw32"
+runtime = "x86_64-w64-windows-gnu"
+libc = "mingw"
+arch = "x86_64"
+
+[macos-arm64]
+triple = "arm64-apple-macos"
+runtime = "darwin"
+libc = "darwin"
+arch = "arm64"
+min = "11.0"

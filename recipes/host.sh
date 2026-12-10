@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# host.sh HOST: the archive of baul for HOST in out/dist/baul-<version>-<HOST>.tar.xz. It takes clang,
+# lld and clang's own headers from the LLVM release of HOST, then adds what recipes/targets.sh built
+# (out/targets, out/resource, out/licenses) and one config file per target. Nothing is compiled here:
+# a Linux machine packs the archive of every host.
+
+source "$(dirname "$0")/lib.sh"
+
+host=$1
+exe=$(version "host.$host" exe)
+[ -n "$(version "host.$host" url)" ] || fail "no host $host in versions.toml"
+[ -d "$OUT/targets" ] || fail "no targets in $OUT/targets: run recipes/targets.sh first"
+
+src=$WORK/host/$host
+if [ ! -x "$src/bin/clang$exe" ]; then
+    rm -rf "$src"
+    extract "$(llvm_archive "$host")" "$src" \
+        "bin/clang$exe" "bin/clang-[0-9]*" "bin/lld$exe" "bin/ld.lld$exe" "bin/ld64.lld$exe" "bin/lld-link$exe" \
+        "lib/clang/$LLVM_MAJOR/include/*" "LICENSE.TXT"
+fi
+
+name=baul-$BAUL_VERSION-$host
+pkg=$OUT/pkg/$name
+rm -rf "$pkg"
+mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
+
+# clang and lld, links kept as links. lld picks its flavor from the name it runs as: every name that
+# clang calls (ld.lld, ld64.lld, lld-link) must be there, a link to lld or, on Windows, a copy.
+cp -a "$src/bin/." "$pkg/bin/"
+for tool in ld.lld ld64.lld lld-link; do
+    [ -e "$pkg/bin/$tool$exe" ] && continue
+    if [ -n "$exe" ]; then
+        cp "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
+    else
+        ln -s lld "$pkg/bin/$tool"
+    fi
+done
+for tool in "clang$exe" "lld$exe" "ld.lld$exe" "ld64.lld$exe" "lld-link$exe"; do
+    [ -e "$pkg/bin/$tool" ] || fail "no $tool in the LLVM release of $host"
+done
+
+cp -a "$src/lib/clang/$LLVM_MAJOR/include" "$pkg/lib/clang/$LLVM_MAJOR/include"
+cp -a "$OUT/resource/lib/." "$pkg/lib/clang/$LLVM_MAJOR/lib/"
+cp -a "$OUT/targets" "$pkg/targets"
+cp -a "$OUT/licenses" "$pkg/licenses"
+mkdir -p "$pkg/licenses/llvm" "$pkg/licenses/baul"
+[ -f "$src/LICENSE.TXT" ] && cp "$src/LICENSE.TXT" "$pkg/licenses/llvm/LICENSE.TXT"
+cp "$ROOT/LICENSE" "$pkg/licenses/baul/LICENSE"
+cp "$ROOT/targets.toml" "$pkg/targets.toml"
+
+# One config file per target, next to clang: `clang --target=<triple>` reads bin/<triple>.cfg.
+while IFS= read -r target_name; do
+    triple=$(target "$target_name" triple)
+    libc=$(target "$target_name" libc)
+    sed -e "s|@NAME@|$target_name|g" -e "s|@MIN@|$(target "$target_name" min)|g" \
+        "$ROOT/cfg/$libc.cfg" > "$pkg/bin/$triple.cfg"
+done < <(toml_sections "$ROOT/targets.toml")
+
+printf '%s\nllvm %s\n' "$BAUL_VERSION" "$LLVM_VERSION" > "$pkg/VERSION"
+
+mkdir -p "$OUT/dist"
+tar -C "$OUT/pkg" -cf - "$name" | xz -T0 -6 > "$OUT/dist/$name.tar.xz"
+(cd "$OUT/dist" && sha256sum "$name.tar.xz" > "$name.tar.xz.sha256")
+log "$(du -sh "$pkg" | cut -f1) unpacked, $(du -h "$OUT/dist/$name.tar.xz" | cut -f1) packed: $OUT/dist/$name.tar.xz"

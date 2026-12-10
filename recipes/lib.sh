@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# What every recipe shares: the folders, reading the toml files, downloads checked against their hash,
+# and the clang that builds the targets (the Linux x64 one of the pinned LLVM release).
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+WORK=${BAUL_WORK:-$ROOT/work}
+OUT=${BAUL_OUT:-$ROOT/out}
+DOWNLOADS=$WORK/downloads
+mkdir -p "$WORK" "$OUT" "$DOWNLOADS"
+
+# toml_get FILE SECTION KEY: the string value of KEY in [SECTION]; empty when there is none.
+toml_get() {
+    awk -v section="[$2]" -v key="$3" '
+        /^\[/ { inside = ($0 == section); next }
+        inside && $1 == key && $2 == "=" {
+            value = $0
+            sub(/^[^=]*=[ \t]*"/, "", value)
+            sub(/"[ \t]*$/, "", value)
+            print value
+            exit
+        }' "$1"
+}
+
+# toml_sections FILE: the names of the top level sections of FILE, in order.
+toml_sections() {
+    awk '/^\[[^.]*\]$/ { name = $0; gsub(/[\[\]]/, "", name); print name }' "$1"
+}
+
+version() { toml_get "$ROOT/versions.toml" "$1" "$2"; }
+target() { toml_get "$ROOT/targets.toml" "$1" "$2"; }
+
+LLVM_VERSION=$(version llvm version)
+LLVM_MAJOR=$(version llvm major)
+BAUL_VERSION=$(version baul version)
+
+log() { printf '== %s\n' "$*" >&2; }
+fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+# fetch URL SHA256: the path of the download, fetched once and checked every time.
+fetch() {
+    local url=$1 sha=$2 file
+    file=$DOWNLOADS/$(basename "${url%%\?*}")
+    if [ ! -f "$file" ]; then
+        log "download $url"
+        curl -fsSL --retry 3 -o "$file.part" "$url"
+        mv "$file.part" "$file"
+    fi
+    echo "$sha  $file" | sha256sum -c --quiet - >&2 || { rm -f "$file"; fail "hash of $file"; }
+    echo "$file"
+}
+
+# llvm_archive HOST: the downloaded LLVM release of HOST.
+llvm_archive() {
+    fetch "$(version "host.$1" url)" "$(version "host.$1" sha256)"
+}
+
+# extract ARCHIVE DEST [PATTERN...]: unpacks ARCHIVE into DEST without its top folder, only PATTERN when given.
+extract() {
+    local archive=$1 dest=$2
+    shift 2
+    mkdir -p "$dest"
+    local flags=(-x -f "$archive" -C "$dest" --strip-components=1)
+    case $archive in
+        *.zst) flags+=(--zstd) ;;
+    esac
+    if [ $# -gt 0 ]; then
+        flags+=(--wildcards --no-anchored "$@")
+    fi
+    tar "${flags[@]}"
+}
+
+# builder: the folder of the Linux x64 LLVM that builds the targets (clang, lld, llvm-ar, llvm-ranlib).
+builder() {
+    local dir=$WORK/builder
+    if [ ! -x "$dir/bin/clang" ]; then
+        log "unpack the builder LLVM"
+        rm -rf "$dir"
+        extract "$(llvm_archive linux-x64)" "$dir" \
+            --exclude='*/include/llvm*' --exclude='*/include/clang*' --exclude='*/include/mlir*' \
+            --exclude='*/lib/*.a' --exclude='*/share/*' --exclude='*/libexec/*'
+    fi
+    echo "$dir"
+}
