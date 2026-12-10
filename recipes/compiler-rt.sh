@@ -22,11 +22,12 @@ esac
 
 llvm=$(builder)
 src=$WORK/src/llvm-project-$LLVM_VERSION
-if [ ! -d "$src/compiler-rt" ]; then
+if [ ! -d "$src/third-party/siphash" ]; then
     rm -rf "$src"
     extract "$(fetch "$(version llvm source_url)" "$(version llvm source_sha256)")" "$src" \
         "llvm-project-$LLVM_VERSION.src/compiler-rt/*" "llvm-project-$LLVM_VERSION.src/cmake/*" \
-        "llvm-project-$LLVM_VERSION.src/llvm/cmake/*" "llvm-project-$LLVM_VERSION.src/llvm/LICENSE.TXT"
+        "llvm-project-$LLVM_VERSION.src/llvm/cmake/*" "llvm-project-$LLVM_VERSION.src/llvm/LICENSE.TXT" \
+        "llvm-project-$LLVM_VERSION.src/third-party/siphash/*"
 fi
 
 build=$WORK/build/compiler-rt-$name
@@ -35,6 +36,8 @@ rm -rf "$build" "$install"
 cmake -G "Unix Makefiles" -S "$src/compiler-rt/lib/builtins" -B "$build" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_COMPILER="$llvm/bin/clang" -DCMAKE_ASM_COMPILER="$llvm/bin/clang" \
+    -DCMAKE_CXX_COMPILER="$llvm/bin/clang++" -DCMAKE_CXX_COMPILER_TARGET="$triple" \
+    -DCMAKE_CXX_FLAGS="--no-default-config" \
     -DCMAKE_AR="$llvm/bin/llvm-ar" -DCMAKE_RANLIB="$llvm/bin/llvm-ranlib" -DCMAKE_NM="$llvm/bin/llvm-nm" \
     -DCMAKE_C_COMPILER_TARGET="$triple" -DCMAKE_ASM_COMPILER_TARGET="$triple" \
     -DCMAKE_C_FLAGS="--no-default-config" -DCMAKE_ASM_FLAGS="--no-default-config" \
