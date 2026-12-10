@@ -22,8 +22,8 @@ Hosts: windows-x64, linux-x64, macos-arm64.
 ## Use
 
 ```sh
-tar xf baul-0.1.0-linux-x64.tar.xz
-baul-0.1.0-linux-x64/bin/clang --target=x86_64-w64-mingw32 hello.c -o hello.exe
+tar xf baul-23.1.5.1-linux-x64.tar.xz
+baul-23.1.5.1-linux-x64/bin/clang --target=x86_64-w64-mingw32 hello.c -o hello.exe
 ```
 
 Each target has a config file next to clang (`bin/<triple>.cfg`) that clang reads by itself: it
@@ -38,6 +38,7 @@ cfg/              the config file of each libc, @NAME@ and @MIN@ filled in per t
 recipes/          one script per component, the target or host as argument
   targets.sh      every target: sysroot (musl.sh, mingw.sh, darwin.sh) and compiler-rt.sh
   host.sh HOST    clang and lld of HOST's LLVM release + targets -> out/dist/baul-<v>-<HOST>.tar.xz
+  release.sh TAG  publish the GitHub release TAG (pushed tag = version of versions.toml)
 tests/            test.sh HOST ARCHIVE: compile tests/c for every target, run the native one
 ```
 

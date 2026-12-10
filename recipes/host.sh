@@ -33,20 +33,23 @@ pkg=$OUT/pkg/$name
 rm -rf "$pkg"
 mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 
-# clang and lld, links kept as links. lld picks its flavor from the name it runs as: every name that
-# clang calls (ld.lld, ld64.lld, lld-link) must be there, a link to lld or, on Windows, a copy.
+# clang and lld. lld picks its flavor from the name it runs as: every name clang calls (ld.lld,
+# ld64.lld, lld-link) must be there. On Linux and macOS they are symbolic links to lld; on Windows,
+# where the release has a copy of 73 MB for each, they are hard links to one file: the archive and
+# the disk hold it once (GNU tar, bsdtar and .NET's TarFile extract hard links).
 cp -a "$src/bin/." "$pkg/bin/"
+[ -e "$pkg/bin/lld$exe" ] || fail "no lld$exe in the LLVM release of $host"
 for tool in ld.lld ld64.lld lld-link; do
-    [ -e "$pkg/bin/$tool$exe" ] && continue
+    rm -f "$pkg/bin/$tool$exe"
     if [ -n "$exe" ]; then
-        cp "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
+        ln "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
     else
         ln -s lld "$pkg/bin/$tool"
     fi
 done
-for tool in "clang$exe" "lld$exe" "ld.lld$exe" "ld64.lld$exe" "lld-link$exe"; do
-    [ -e "$pkg/bin/$tool" ] || fail "no $tool in the LLVM release of $host"
-done
+# On Windows lld.exe itself is called by no one: only its other names stay.
+[ -n "$exe" ] && rm "$pkg/bin/lld$exe"
+[ -e "$pkg/bin/clang$exe" ] || fail "no clang$exe in the LLVM release of $host"
 
 cp -a "$src/lib/clang/$LLVM_MAJOR/include" "$pkg/lib/clang/$LLVM_MAJOR/include"
 cp -a "$OUT/resource/lib/." "$pkg/lib/clang/$LLVM_MAJOR/lib/"
@@ -75,6 +78,6 @@ done < <(toml_sections "$ROOT/targets.toml")
 printf '%s\nllvm %s\n' "$BAUL_VERSION" "$LLVM_VERSION" > "$pkg/VERSION"
 
 mkdir -p "$OUT/dist"
-tar -C "$OUT/pkg" -cf - "$name" | xz -T0 -6 > "$OUT/dist/$name.tar.xz"
+tar -C "$OUT/pkg" -cf - "$name" | xz -T0 -9 > "$OUT/dist/$name.tar.xz"
 (cd "$OUT/dist" && sha256sum "$name.tar.xz" > "$name.tar.xz.sha256")
 log "$(du -sh "$pkg" | cut -f1) unpacked, $(du -h "$OUT/dist/$name.tar.xz" | cut -f1) packed: $OUT/dist/$name.tar.xz"

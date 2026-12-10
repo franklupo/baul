@@ -6,8 +6,9 @@
 #
 # The symbols are those the open headers of INCLUDE declare: every header is parsed by CLANG for TRIPLE
 # (clang -ast-dump=json), and every function and extern variable with external linkage is kept, under
-# the name the linker sees (a leading underscore, or the __asm label, as `_stat$INODE64`). STUBS, the
-# libSystem.s of macos-minimal-sdk, adds what no header declares (compiler-rt builtins, internals).
+# the name the linker sees (clang's mangled name: a leading underscore, or the __asm label, as
+# `_stat$INODE64`). STUBS, the libSystem.s of macos-minimal-sdk, adds what no header declares
+# (compiler-rt builtins, internals).
 # A .tbd holds names only: the linker writes them as imports of /usr/lib/libSystem.B.dylib, and on the
 # Mac dyld finds each one in libSystem or in a library it re-exports.
 
@@ -47,11 +48,12 @@ def symbols_of(header):
         attrs = {a.get("kind") for a in decl.get("inner", []) if isinstance(a, dict)}
         if "UnavailableAttr" in attrs:
             continue
-        name = decl.get("mangledName") or decl.get("name")
+        # mangledName is the name the linker sees, Darwin's underscore included; an __asm label is
+        # marked by \x01 and is final as written.
+        name = decl.get("mangledName")
         if not name:
             continue
-        # An __asm label is the final name, marked by \x01; any other C name gets Darwin's underscore.
-        found.add(name[1:] if name.startswith("\x01") else "_" + name)
+        found.add(name[1:] if name.startswith("\x01") else name)
     return found
 
 

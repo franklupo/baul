@@ -8,6 +8,8 @@ name: build
 on:
   push:
     branches: [main]
+    # A tag <LLVM version>.<n> (as [baul] version in versions.toml) publishes a release.
+    tags: ['[0-9]*']
   pull_request:
   workflow_dispatch:
 
@@ -82,7 +84,7 @@ jobs:
           path: dist
       - name: qemu-user, to run the arm Linux targets
         if: matrix.host == 'linux-x64'
-        run: sudo apt-get update -q && sudo apt-get install -yq qemu-user-static
+        run: sudo apt-get update -q && (sudo apt-get install -yq qemu-user-binfmt || sudo apt-get install -yq qemu-user-static)
       - name: Compile for every target, run those this machine can run
         run: bash tests/test.sh ${{ matrix.host }} dist/baul-*-${{ matrix.host }}.tar.xz
       - name: Check libSystem.tbd against Xcode's SDK
@@ -91,3 +93,22 @@ jobs:
           for target in macos-arm64 macos-x64; do
             python3 tests/check-libsystem.py work/test-macos-arm64/baul-*/targets/$target/usr/lib/libSystem.tbd
           done
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: baul-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: bash recipes/release.sh "$TAG" dist
