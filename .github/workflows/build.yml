@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# targets (once) -> host archives (one per host, packed on Linux) -> test on each host's own runner.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: work/downloads
+          key: downloads-${{ hashFiles('versions.toml') }}
+      - name: Build the sysroots and compiler-rt
+        run: bash recipes/targets.sh
+      - name: Pack
+        run: tar -C out -cf targets.tar targets resource licenses
+      - uses: actions/upload-artifact@v4
+        with:
+          name: targets
+          path: targets.tar
+          retention-days: 7
+
+  host:
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [windows-x64, linux-x64, macos-arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: work/downloads
+          key: downloads-${{ matrix.host }}-${{ hashFiles('versions.toml') }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: targets
+      - name: Pack the archive
+        run: |
+          mkdir -p out
+          tar -C out -xf targets.tar
+          bash recipes/host.sh ${{ matrix.host }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baul-${{ matrix.host }}
+          path: out/dist/*
+          retention-days: 7
+          compression-level: 0
+
+  test:
+    needs: host
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: windows-x64
+            runner: windows-latest
+          - host: linux-x64
+            runner: ubuntu-latest
+          - host: macos-arm64
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: baul-${{ matrix.host }}
+          path: dist
+      - name: Compile for every target, run the native one
+        run: bash tests/test.sh ${{ matrix.host }} dist/baul-*-${{ matrix.host }}.tar.xz
