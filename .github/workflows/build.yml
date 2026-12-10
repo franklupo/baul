@@ -112,7 +112,7 @@ jobs:
           name: baul-${{ matrix.host }}
           path: dist
       - uses: bytecodealliance/actions/wasmtime/setup@v1
-      - name: qemu-user, to run the arm Linux targets
+      - name: qemu-user, to run the arm and s390x Linux targets
         if: matrix.host == 'linux-x64'
         run: sudo apt-get update -q && (sudo apt-get install -yq qemu-user-binfmt || sudo apt-get install -yq qemu-user-static)
       - name: Compile for every target, run those this machine can run

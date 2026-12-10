@@ -32,6 +32,12 @@ runtime = "armv7-unknown-linux-musleabihf"
 libc = "musl"
 arch = "arm"
 
+[linux-s390x]
+triple = "s390x-unknown-linux-musl"
+runtime = "s390x-unknown-linux-musl"
+libc = "musl"
+arch = "s390x"
+
 [windows-x64]
 triple = "x86_64-w64-mingw32"
 runtime = "x86_64-w64-windows-gnu"

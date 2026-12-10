@@ -28,7 +28,7 @@ toml_get() {
 }
 
 # runs_here TARGET: whether this machine runs the programs of TARGET: its own, the 32 bit ones of the
-# same family, the x64 ones on Windows arm64 and under Rosetta, the arm Linux ones through qemu-user
+# same family, the x64 ones on Windows arm64 and under Rosetta, the arm and s390x Linux ones through qemu-user
 # when binfmt has it, and WebAssembly with wasmtime.
 runs_here() {
     case $host:$1 in
@@ -38,6 +38,7 @@ runs_here() {
         macos-arm64:macos-x64) arch -x86_64 /usr/bin/true 2> /dev/null ;;
         linux-x64:linux-arm64) [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] ;;
         linux-x64:linux-arm) [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] ;;
+        linux-x64:linux-s390x) [ -e /proc/sys/fs/binfmt_misc/qemu-s390x ] ;;
         *) return 1 ;;
     esac
 }

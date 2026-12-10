@@ -13,7 +13,7 @@ Status: prototype, the 9 targets of Maola and 3 hosts.
 
 | Name | Triple | libc |
 |---|---|---|
-| linux-x64, linux-x86, linux-arm64, linux-arm | `x86_64-`, `i686-`, `aarch64-unknown-linux-musl`, `armv7-unknown-linux-musleabihf` | musl, static |
+| linux-x64, linux-x86, linux-arm64, linux-arm, linux-s390x | `x86_64-`, `i686-`, `aarch64-`, `s390x-unknown-linux-musl`, `armv7-unknown-linux-musleabihf` | musl, static |
 | windows-x64, windows-x86, windows-arm64 | `x86_64-`, `i686-`, `aarch64-w64-mingw32` | mingw-w64 (UCRT), static |
 | macos-x64, macos-arm64 | `x86_64-`, `arm64-apple-macos` | headers of Apple's open source releases, libSystem.tbd generated from them |
 | wasi-wasm32 | `wasm32-wasip1` | wasi-libc (from wasi-sdk), no threads |
@@ -75,6 +75,6 @@ those, bring the SDK and pass `-isysroot`.
   security advisories against musl 1.2.6, to drop with the next release).
 - [Zig](https://ziglang.org) (`zig cc`): the idea of one archive that cross compiles to every target.
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw): mingw-w64 and its compiler-rt, taken as built.
-- [wasi-sdk](https://gh.ali360.cloudns.ch/WebAssembly/wasi-sdk): wasi-libc and its compiler-rt, taken as built.
+- [wasi-sdk](https://github.com/WebAssembly/wasi-sdk): wasi-libc and its compiler-rt, taken as built.
 - [macos-minimal-sdk](https://github.com/tinygo-org/macos-minimal-sdk): open macOS headers and the
   libSystem symbol list.
