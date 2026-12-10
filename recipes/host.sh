@@ -17,9 +17,15 @@ exe=$(version "host.$host" exe)
 src=$WORK/host/$host
 if [ ! -x "$src/bin/clang$exe" ]; then
     rm -rf "$src"
-    extract "$(llvm_archive "$host")" "$src" \
-        "bin/clang$exe" "bin/clang-[0-9]*" "bin/lld$exe" "bin/ld.lld$exe" "bin/ld64.lld$exe" "bin/lld-link$exe" \
-        "lib/clang/$LLVM_MAJOR/include/*" "LICENSE.TXT"
+    archive=$(llvm_archive "$host")
+    # Each release names its files its own way (clang-23 next to clang on Linux and macOS only): list
+    # the archive, keep what is there.
+    tar -t --use-compress-program="zstd -d --long=31" -f "$archive" \
+        | grep -E "^[^/]+/(bin/(clang|clang-[0-9]+|lld|ld\.lld|ld64\.lld|lld-link)($exe)?|lib/clang/$LLVM_MAJOR/include/.*[^/]|LICENSE\.TXT)$" \
+        > "$WORK/host-$host.list"
+    mkdir -p "$src"
+    tar -x --use-compress-program="zstd -d --long=31" -f "$archive" -C "$src" --strip-components=1 \
+        -T "$WORK/host-$host.list"
 fi
 
 name=baul-$BAUL_VERSION-$host
