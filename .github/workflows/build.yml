@@ -114,7 +114,14 @@ jobs:
       - uses: bytecodealliance/actions/wasmtime/setup@v1
       - name: qemu-user, to run the arm and s390x Linux targets
         if: matrix.host == 'linux-x64'
-        run: sudo apt-get update -q && (sudo apt-get install -yq qemu-user-binfmt || sudo apt-get install -yq qemu-user-static)
+        # The runner's mirrors fail now and then: three tries, the package under its new and old name.
+        run: |
+          for try in 1 2 3; do
+            sudo apt-get update -q -o Acquire::Retries=3 &&
+              { sudo apt-get install -yq qemu-user-binfmt || sudo apt-get install -yq qemu-user-static; } && exit 0
+            sleep 20
+          done
+          exit 1
       - name: Compile for every target, run those this machine can run
         run: bash tests/test.sh ${{ matrix.host }} dist/baul-*-${{ matrix.host }}.tar.xz
       - name: Check libSystem.tbd against Xcode's SDK
