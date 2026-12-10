@@ -63,6 +63,13 @@ while IFS= read -r target_name; do
     libc=$(target "$target_name" libc)
     sed -e "s|@NAME@|$target_name|g" -e "s|@MIN@|$(target "$target_name" min)|g" \
         "$ROOT/cfg/$libc.cfg" > "$pkg/bin/$triple.cfg"
+    # Some clang builds look the file up by the triple as clang normalizes it (x86_64-w64-mingw32
+    # becomes x86_64-w64-windows-gnu): the same file under that name too.
+    runtime=$(target "$target_name" runtime)
+    case $runtime in
+        "$triple" | darwin) ;;
+        *) cp "$pkg/bin/$triple.cfg" "$pkg/bin/$runtime.cfg" ;;
+    esac
 done < <(toml_sections "$ROOT/targets.toml")
 
 printf '%s\nllvm %s\n' "$BAUL_VERSION" "$LLVM_VERSION" > "$pkg/VERSION"

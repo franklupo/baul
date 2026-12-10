@@ -17,7 +17,7 @@ int main(void) {
 #ifdef __SIZEOF_INT128__
     volatile unsigned __int128 big = (unsigned __int128)1 << 100;
     volatile unsigned __int128 by = 3;
-    if ((unsigned long long)((big / by) >> 64) != 0x55555555ULL) return 5;
+    if ((unsigned long long)((big / by) >> 64) != 0x555555555ULL) return 5;
 #endif
     char text[32];
     snprintf(text, sizeof text, "%.3f", atan2(1.0, two));

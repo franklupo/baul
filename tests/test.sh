@@ -50,10 +50,12 @@ for target in $targets; do
         fi
         echo "ok   compile $target $test ($(($(date +%s) - start)) s, $(wc -c < "$out" | tr -d ' ') bytes)"
         if [ "$target" = "$host" ]; then
-            if result=$("$out") && [ "$result" = "ok $test" ]; then
+            status=0
+            result=$("$out") || status=$?
+            if [ $status = 0 ] && [ "$result" = "ok $test" ]; then
                 echo "ok   run     $target $test"
             else
-                echo "FAIL run     $target $test: $result"
+                echo "FAIL run     $target $test: exit $status, output '$result'"
                 failed=1
             fi
         fi

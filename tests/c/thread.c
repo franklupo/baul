@@ -5,6 +5,7 @@
 
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 
 enum { THREADS = 4, ROUNDS = 100000 };
@@ -12,7 +13,7 @@ enum { THREADS = 4, ROUNDS = 100000 };
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static long locked_total;
 static atomic_long atomic_total;
-static _Thread_local long own;
+static _Thread_local intptr_t own;
 
 static void *work(void *arg) {
     (void)arg;
@@ -33,7 +34,7 @@ int main(void) {
     for (int i = 0; i < THREADS; i++) {
         void *result;
         pthread_join(threads[i], &result);
-        if ((long)result != ROUNDS) return 2;
+        if ((intptr_t)result != ROUNDS) return 2;
     }
     if (locked_total != THREADS * ROUNDS || atomic_load(&atomic_total) != THREADS * ROUNDS || own != 0)
         return 3;
