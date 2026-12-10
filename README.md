@@ -38,7 +38,7 @@ cfg/              the config file of each libc, @NAME@ and @MIN@ filled in per t
 recipes/          one script per component, the target or host as argument
   targets.sh      every target: sysroot (musl.sh, mingw.sh, darwin.sh) and compiler-rt.sh
   host.sh HOST    clang and lld of HOST's LLVM release + targets -> out/dist/baul-<v>-<HOST>.tar.xz
-  release.sh TAG  publish the GitHub release TAG (pushed tag = version of versions.toml)
+  release.sh      publish the version of versions.toml, once (CI, main, every test green)
 tests/            test.sh HOST ARCHIVE: compile tests/c for every target, run the native one
 ```
 

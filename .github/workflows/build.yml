@@ -8,8 +8,6 @@ name: build
 on:
   push:
     branches: [main]
-    # A tag <LLVM version>.<n> (as [baul] version in versions.toml) publishes a release.
-    tags: ['[0-9]*']
   pull_request:
   workflow_dispatch:
 
@@ -96,7 +94,8 @@ jobs:
 
   release:
     needs: test
-    if: startsWith(github.ref, 'refs/tags/')
+    # A push to main with every test green publishes the version of versions.toml, once.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -110,5 +109,4 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: bash recipes/release.sh "$TAG" dist
+        run: bash recipes/release.sh dist
