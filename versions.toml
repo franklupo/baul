@@ -28,11 +28,14 @@ url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLV
 sha256 = "503de30ef90311e0b143623801b19af2250adac6d69faed65ad0051170202e3b"
 exe = ""
 
-# musl 1.2.6 with the patches of its security advisories (recipes/patches/musl).
+# musl 1.2.6 with the upstream commits that fix its security advisories (CVE-2026-6042 in iconv,
+# CVE-2026-40200 in qsort and two follow ups), as "<commit>:<sha256 of the patch>". Drop them with 1.2.7.
 [musl]
 version = "1.2.6"
 url = "https://musl.libc.org/releases/musl-1.2.6.tar.gz"
 sha256 = "d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a"
+patch_url = "https://git.musl-libc.org/cgit/musl/patch/?id="
+patches = "67219f0130ec7c876ac0b299046460fad31caabf:1d0be2e72b9d5bd16546b923aa8af861d271322f01644716a81823bec4065c99 228da39e38c1cae13cbe637e771412c1984dba5d:2e6c7e84ca881e9b27a30b41d93cd7850f67253683b5c109ceb026200f2900ba b3291b9a9f77f1f993d2b4f8c68a26cf09221ae7:dae1bd2d6836bb2d682e2c550b61d8fbf3c4221a0363ea0fa0d19cc0fb755ea4 5122f9f3c99fee366167c5de98b31546312921ab:0d9c99d08b128955b0315961e8bc03739008a4a794bbdf384c29882c2ffb8656"
 
 # mingw-w64 (UCRT) headers, CRT, winpthreads and compiler-rt builtins, built by llvm-mingw.
 [llvm-mingw]

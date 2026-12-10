@@ -40,10 +40,11 @@ BAUL_VERSION=$(version baul version)
 log() { printf '== %s\n' "$*" >&2; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-# fetch URL SHA256: the path of the download, fetched once and checked every time.
+# fetch URL SHA256 [NAME]: the path of the download (NAME, or the last part of URL), fetched once and
+# checked every time.
 fetch() {
     local url=$1 sha=$2 file
-    file=$DOWNLOADS/$(basename "${url%%\?*}")
+    file=$DOWNLOADS/${3:-$(basename "${url%%\?*}")}
     if [ ! -f "$file" ]; then
         log "download $url"
         curl -fsSL --retry 3 -o "$file.part" "$url"

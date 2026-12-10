@@ -59,7 +59,7 @@ those, bring the SDK and pass `-isysroot`.
 ## Prior art
 
 - [xclang](https://github.com/clice-io/xclang) (Apache 2.0): the per-triple config files, the musl
-  build flags, and the musl patches in `recipes/patches/musl` (upstream musl commits that fix
+  build flags, and the choice of upstream musl commits pinned in `versions.toml` (they fix
   security advisories against musl 1.2.6, to drop with the next release).
 - [Zig](https://ziglang.org) (`zig cc`): the idea of one archive that cross compiles to every target.
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw): mingw-w64 and its compiler-rt, taken as built.

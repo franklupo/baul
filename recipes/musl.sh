@@ -16,9 +16,13 @@ src=$WORK/src/musl-$(version musl version)
 if [ ! -f "$src/configure" ]; then
     rm -rf "$src"
     extract "$(fetch "$(version musl url)" "$(version musl sha256)")" "$src"
-    for patch in "$ROOT"/recipes/patches/musl/*.patch; do
-        log "apply $(basename "$patch")"
-        patch -d "$src" -p1 --no-backup-if-mismatch < "$patch"
+    # The fixes musl published after the release, as upstream commits: each one fetched from
+    # git.musl-libc.org and checked against its sha256 like every other input.
+    for pin in $(version musl patches); do
+        commit=${pin%%:*}
+        log "apply musl commit $commit"
+        patch -d "$src" -p1 --no-backup-if-mismatch \
+            < "$(fetch "$(version musl patch_url)$commit" "${pin#*:}" "musl-$commit.patch")"
     done
 fi
 
