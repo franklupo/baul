@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: [windows-x64, linux-x64, macos-arm64]
+        host: [windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -93,8 +93,12 @@ jobs:
         include:
           - host: windows-x64
             runner: windows-latest
+          - host: windows-arm64
+            runner: windows-11-arm
           - host: linux-x64
             runner: ubuntu-latest
+          - host: linux-arm64
+            runner: ubuntu-24.04-arm
           - host: macos-arm64
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
@@ -107,6 +111,7 @@ jobs:
         with:
           name: baul-${{ matrix.host }}
           path: dist
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
       - name: qemu-user, to run the arm Linux targets
         if: matrix.host == 'linux-x64'
         run: sudo apt-get update -q && (sudo apt-get install -yq qemu-user-binfmt || sudo apt-get install -yq qemu-user-static)

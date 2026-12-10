@@ -24,6 +24,7 @@ notes=$WORK/notes.md
     echo "| musl | $(version musl version) and the upstream fixes of versions.toml |"
     echo "| llvm-mingw (mingw-w64) | $(version llvm-mingw version) |"
     echo "| macos-minimal-sdk | $(version macos-minimal-sdk version) |"
+    echo "| wasi-sdk (wasi-libc) | $(version wasi-sdk version) |"
     echo
     echo "Targets: $(toml_sections "$ROOT/targets.toml" | paste -sd ' ')"
     echo

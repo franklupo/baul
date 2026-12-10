@@ -16,8 +16,10 @@ Status: prototype, the 9 targets of Maola and 3 hosts.
 | linux-x64, linux-x86, linux-arm64, linux-arm | `x86_64-`, `i686-`, `aarch64-unknown-linux-musl`, `armv7-unknown-linux-musleabihf` | musl, static |
 | windows-x64, windows-x86, windows-arm64 | `x86_64-`, `i686-`, `aarch64-w64-mingw32` | mingw-w64 (UCRT), static |
 | macos-x64, macos-arm64 | `x86_64-`, `arm64-apple-macos` | headers of Apple's open source releases, libSystem.tbd generated from them |
+| wasi-wasm32 | `wasm32-wasip1` | wasi-libc (from wasi-sdk), no threads |
 
-Hosts: windows-x64, linux-x64, macos-arm64.
+Hosts: windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64. There is no host archive for
+Intel Macs or 32 bit Windows: LLVM publishes no clang for them. Both are targets.
 
 ## Use
 
@@ -55,7 +57,8 @@ the `VERSION` file of each archive.
 
 baul itself is MIT. Each archive carries the license of every component in `licenses/`:
 LLVM (Apache 2.0 with LLVM exception), musl (MIT), mingw-w64 (ZPL and others, via llvm-mingw),
-macos-minimal-sdk (APSL 2.0, BSD style, public domain).
+macos-minimal-sdk (APSL 2.0, BSD style, public domain), wasi-libc (Apache 2.0 with LLVM exception,
+Apache 2.0 or MIT, with the licenses of its parts).
 
 The macOS headers come from Apple's open source releases through
 [macos-minimal-sdk](https://github.com/tinygo-org/macos-minimal-sdk). They are covered by the
@@ -72,5 +75,6 @@ those, bring the SDK and pass `-isysroot`.
   security advisories against musl 1.2.6, to drop with the next release).
 - [Zig](https://ziglang.org) (`zig cc`): the idea of one archive that cross compiles to every target.
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw): mingw-w64 and its compiler-rt, taken as built.
+- [wasi-sdk](https://gh.ali360.cloudns.ch/WebAssembly/wasi-sdk): wasi-libc and its compiler-rt, taken as built.
 - [macos-minimal-sdk](https://github.com/tinygo-org/macos-minimal-sdk): open macOS headers and the
   libSystem symbol list.

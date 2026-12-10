@@ -21,7 +21,7 @@ if [ ! -x "$src/bin/clang$exe" ]; then
     # Each release names its files its own way (clang-23 next to clang on Linux and macOS only): list
     # the archive, keep what is there.
     tar -t --use-compress-program="zstd -d --long=31" -f "$archive" \
-        | grep -E "^[^/]+/(bin/(clang|clang-[0-9]+|lld|ld\.lld|ld64\.lld|lld-link)($exe)?|lib/clang/$LLVM_MAJOR/include/.*[^/]|LICENSE\.TXT)$" \
+        | grep -E "^[^/]+/(bin/(clang|clang-[0-9]+|lld|ld\.lld|ld64\.lld|lld-link|wasm-ld)($exe)?|lib/clang/$LLVM_MAJOR/include/.*[^/]|LICENSE\.TXT)$" \
         > "$WORK/host-$host.list"
     mkdir -p "$src"
     tar -x --use-compress-program="zstd -d --long=31" -f "$archive" -C "$src" --strip-components=1 \
@@ -34,12 +34,12 @@ rm -rf "$pkg"
 mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 
 # clang and lld. lld picks its flavor from the name it runs as: every name clang calls (ld.lld,
-# ld64.lld, lld-link) must be there. On Linux and macOS they are symbolic links to lld; on Windows,
+# ld64.lld, lld-link, wasm-ld) must be there. On Linux and macOS they are symbolic links to lld; on Windows,
 # where the release has a copy of 73 MB for each, they are hard links to one file: the archive and
 # the disk hold it once (GNU tar, bsdtar and .NET's TarFile extract hard links).
 cp -a "$src/bin/." "$pkg/bin/"
 [ -e "$pkg/bin/lld$exe" ] || fail "no lld$exe in the LLVM release of $host"
-for tool in ld.lld ld64.lld lld-link; do
+for tool in ld.lld ld64.lld lld-link wasm-ld; do
     rm -f "$pkg/bin/$tool$exe"
     if [ -n "$exe" ]; then
         ln "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
@@ -81,6 +81,7 @@ done < <(toml_sections "$ROOT/targets.toml")
     echo "musl $(version musl version)"
     echo "llvm-mingw $(version llvm-mingw version)"
     echo "macos-minimal-sdk $(version macos-minimal-sdk version)"
+    echo "wasi-sdk $(version wasi-sdk version)"
 } > "$pkg/VERSION"
 
 mkdir -p "$OUT/dist"

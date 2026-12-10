@@ -4,8 +4,8 @@
 #
 # compiler-rt.sh TARGET: the compiler-rt builtins of TARGET in out/resource/lib/<runtime>, where clang
 # looks for them under its resource folder. Linux targets get the crtbegin/crtend objects too.
-# mingw targets take the builtins of llvm-mingw (recipes/mingw.sh); darwin targets need none,
-# because libSystem carries them on the Mac.
+# mingw and wasi targets take the builtins of their SDK (recipes/mingw.sh, wasi.sh); darwin targets
+# need none, because libSystem carries them on the Mac.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -14,7 +14,7 @@ triple=$(target "$name" triple)
 runtime=$(target "$name" runtime)
 
 case $(target "$name" libc) in
-    mingw | darwin)
+    mingw | darwin | wasi)
         log "compiler-rt of $name: none to build"
         exit 0
         ;;

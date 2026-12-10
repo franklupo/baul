@@ -28,10 +28,13 @@ toml_get() {
 }
 
 # runs_here TARGET: whether this machine runs the programs of TARGET: its own, the 32 bit ones of the
-# same family, x64 macOS under Rosetta, and the arm Linux ones through qemu-user when binfmt has it.
+# same family, the x64 ones on Windows arm64 and under Rosetta, the arm Linux ones through qemu-user
+# when binfmt has it, and WebAssembly with wasmtime.
 runs_here() {
     case $host:$1 in
         "$host:$host" | linux-x64:linux-x86 | windows-x64:windows-x86) return 0 ;;
+        windows-arm64:windows-x64 | windows-arm64:windows-x86) return 0 ;;
+        *:wasi-wasm32) command -v wasmtime > /dev/null ;;
         macos-arm64:macos-x64) arch -x86_64 /usr/bin/true 2> /dev/null ;;
         linux-x64:linux-arm64) [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] ;;
         linux-x64:linux-arm) [ -e /proc/sys/fs/binfmt_misc/qemu-arm ] ;;
@@ -49,13 +52,21 @@ failed=0
 targets=$(awk '/^\[[^.]*\]$/ { name = $0; gsub(/[\[\]]/, "", name); print name }' "$toolchain/targets.toml")
 for target in $targets; do
     triple=$(toml_get "$toolchain/targets.toml" "$target" triple)
+    skip=" $(toml_get "$toolchain/targets.toml" "$target" skip) "
     ext=
-    case $triple in *mingw*) ext=.exe ;; esac
+    run=
+    case $triple in
+        *mingw*) ext=.exe ;;
+        wasm*) ext=.wasm run=wasmtime ;;
+    esac
     for source in "$ROOT"/tests/c/*.c; do
         test=$(basename "$source" .c)
+        case $skip in *" $test "*) echo "skip         $target $test" && continue ;; esac
         out=$work/bin/$target-$test$ext
+        flags=
+        [ "$test" = thread ] && flags=-pthread
         start=$(date +%s)
-        if ! "$clang" --target="$triple" -O2 -pthread "$source" -o "$out"; then
+        if ! "$clang" --target="$triple" -O2 $flags "$source" -o "$out"; then
             echo "FAIL compile $target $test"
             failed=1
             continue
@@ -63,7 +74,7 @@ for target in $targets; do
         echo "ok   compile $target $test ($(($(date +%s) - start)) s, $(wc -c < "$out" | tr -d ' ') bytes)"
         if runs_here "$target"; then
             status=0
-            result=$("$out") || status=$?
+            result=$($run "$out") || status=$?
             if [ $status = 0 ] && [ "$result" = "ok $test" ]; then
                 echo "ok   run     $target $test"
             else

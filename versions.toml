@@ -20,6 +20,16 @@ url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLV
 sha256 = "c3107384835f788768f614db610e87fba7077f125ca950eb02a78bab0a308065"
 exe = ""
 
+[host.windows-arm64]
+url = "https://gh.ali360.cloudns.ch/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-aarch64-pc-windows-msvc.tar.zst"
+sha256 = "cb523582d9fe00862c5584ce5f7715f963037c11bba95181fa98425f48e06863"
+exe = ".exe"
+
+[host.linux-arm64]
+url = "https://gh.ali360.cloudns.ch/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-ARM64.tar.zst"
+sha256 = "830ceb70edf63849ce66e97bf85310a3bf2bdd04c860a9f2fa4ef1560e290cef"
+exe = ""
+
 [host.macos-arm64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-macOS-ARM64.tar.zst"
 sha256 = "503de30ef90311e0b143623801b19af2250adac6d69faed65ad0051170202e3b"
@@ -46,3 +56,14 @@ version = "f692f37e1f8a665cabcf876fd069ec219b158586"
 url = "https://github.com/tinygo-org/macos-minimal-sdk/archive/f692f37e1f8a665cabcf876fd069ec219b158586.tar.gz"
 sha256 = "0d4a6a531b72be844fc775f46b7175e9d22109fbbf902e0868165f0f67ff5ac5"
 libsystem_version = "1439.141.1"
+
+# wasi-libc (C only) and its compiler-rt builtins, built by wasi-sdk; the licenses of wasi-libc at the
+# commit wasi-sdk built, as "<file>:<sha256>".
+[wasi-sdk]
+version = "34.0"
+sysroot_url = "https://gh.ali360.cloudns.ch/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sysroot-34.0.tar.gz"
+sysroot_sha256 = "9d813544eeebe38b7b8f2244ed591de46b6db812c6dd1a257ff9f0d2a905a2be"
+builtins_url = "https://gh.ali360.cloudns.ch/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/libclang_rt-34.0.tar.gz"
+builtins_sha256 = "eee3e634dcf71aa22b1333391623cf5c9965a637dc428a27b1a858c026c587f1"
+license_url = "https://raw-githubusercontent-com.ali360.cloudns.ch/WebAssembly/wasi-libc/2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13/"
+licenses = "LICENSE:2711a8b5a5cdfef0e639f96c1aca12ae23d7d64a02d0507f1bdf14d2b27bbc3a LICENSE-APACHE:a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 LICENSE-APACHE-LLVM:268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5 LICENSE-MIT:23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
