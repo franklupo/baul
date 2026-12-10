@@ -53,15 +53,22 @@ done
 
 cp -a "$src/lib/clang/$LLVM_MAJOR/include" "$pkg/lib/clang/$LLVM_MAJOR/include"
 cp -a "$OUT/resource/lib/." "$pkg/lib/clang/$LLVM_MAJOR/lib/"
-cp -a "$OUT/targets" "$pkg/targets"
+mkdir -p "$pkg/targets"
 cp -a "$OUT/licenses" "$pkg/licenses"
 mkdir -p "$pkg/licenses/llvm" "$pkg/licenses/baul"
 [ -f "$src/LICENSE.TXT" ] && cp "$src/LICENSE.TXT" "$pkg/licenses/llvm/LICENSE.TXT"
 cp "$ROOT/LICENSE" "$pkg/licenses/baul/LICENSE"
-cp "$ROOT/targets.toml" "$pkg/targets.toml"
+# The targets.toml of the archive: the targets this host's clang builds for, without not_on.
+awk -v host="$host" '
+    function flush() { if (block != "" && !skip) printf "%s", block; block = ""; skip = 0 }
+    /^\[/ { flush() }
+    /^not_on *=/ { if ((" " $0 " ") ~ (" \"?" host "[\" ]")) skip = 1; next }
+    { block = block $0 "\n" }
+    END { flush() }' "$ROOT/targets.toml" > "$pkg/targets.toml"
 
 # One config file per target, next to clang: `clang --target=<triple>` reads bin/<triple>.cfg.
 while IFS= read -r target_name; do
+    cp -a "$OUT/targets/$target_name" "$pkg/targets/$target_name"
     triple=$(target "$target_name" triple)
     libc=$(target "$target_name" libc)
     sed -e "s|@NAME@|$target_name|g" -e "s|@MIN@|$(target "$target_name" min)|g" \
@@ -73,7 +80,7 @@ while IFS= read -r target_name; do
         "$triple" | darwin) ;;
         *) cp "$pkg/bin/$triple.cfg" "$pkg/bin/$runtime.cfg" ;;
     esac
-done < <(toml_sections "$ROOT/targets.toml")
+done < <(toml_sections "$pkg/targets.toml")
 
 {
     echo "baul $BAUL_VERSION"

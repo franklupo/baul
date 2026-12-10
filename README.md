@@ -20,6 +20,7 @@ Status: prototype, the 9 targets of Maola and 3 hosts.
 
 Hosts: windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64. There is no host archive for
 Intel Macs or 32 bit Windows: LLVM publishes no clang for them. Both are targets.
+The Windows archives have no linux-s390x: LLVM's clang for Windows has no SystemZ backend.
 
 ## Use
 

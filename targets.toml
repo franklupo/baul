@@ -6,7 +6,8 @@
 # of the compiler-rt libraries (lib/clang/<major>/lib/<runtime>), the triple as clang normalizes it;
 # `libc` names the recipe and the config template (cfg/<libc>.cfg); `arch` is the architecture as
 # the libc names it (llvm-mingw's builtins, macos-minimal-sdk's folders); `min` is the oldest macOS;
-# `skip` names the tests of tests/c the target cannot build.
+# `skip` names the tests of tests/c the target cannot build; `not_on` names the hosts whose clang
+# cannot build for it: their archive leaves the target out.
 
 [linux-x64]
 triple = "x86_64-unknown-linux-musl"
@@ -37,6 +38,8 @@ triple = "s390x-unknown-linux-musl"
 runtime = "s390x-unknown-linux-musl"
 libc = "musl"
 arch = "s390x"
+# The clang of LLVM's release for Windows has no SystemZ backend.
+not_on = "windows-x64 windows-arm64"
 
 [windows-x64]
 triple = "x86_64-w64-mingw32"
