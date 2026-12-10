@@ -82,3 +82,6 @@ jobs:
           path: dist
       - name: Compile for every target, run the native one
         run: bash tests/test.sh ${{ matrix.host }} dist/baul-*-${{ matrix.host }}.tar.xz
+      - name: Check libSystem.tbd against Xcode's SDK
+        if: matrix.host == 'macos-arm64'
+        run: python3 tests/check-libsystem.py work/test-macos-arm64/baul-*/targets/macos-arm64/usr/lib/libSystem.tbd
