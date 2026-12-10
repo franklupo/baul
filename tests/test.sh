@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# test.sh HOST ARCHIVE: unpacks the archive of HOST, compiles every test of tests/c for every target with
+# nothing but `clang --target=<triple>`, and runs the programs of the target HOST itself is.
+# It runs on bash 3.2 too (macOS): no mapfile, no associative arrays.
+
+set -euo pipefail
+
+host=$1
+archive=$2
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+work=$ROOT/work/test-$host
+rm -rf "$work"
+mkdir -p "$work/bin"
+
+toml_get() {
+    awk -v section="[$2]" -v key="$3" '
+        /^\[/ { inside = ($0 == section); next }
+        inside && $1 == key && $2 == "=" {
+            value = $0
+            sub(/^[^=]*=[ \t]*"/, "", value)
+            sub(/"[ \t]*$/, "", value)
+            print value
+            exit
+        }' "$1"
+}
+
+tar -xJf "$archive" -C "$work"
+toolchain=$(echo "$work"/baul-*)
+clang=$toolchain/bin/clang
+[ -x "$clang" ] || clang=$toolchain/bin/clang.exe
+"$clang" --version
+
+failed=0
+targets=$(awk '/^\[[^.]*\]$/ { name = $0; gsub(/[\[\]]/, "", name); print name }' "$toolchain/targets.toml")
+for target in $targets; do
+    triple=$(toml_get "$toolchain/targets.toml" "$target" triple)
+    ext=
+    case $triple in *mingw*) ext=.exe ;; esac
+    for source in "$ROOT"/tests/c/*.c; do
+        test=$(basename "$source" .c)
+        out=$work/bin/$target-$test$ext
+        start=$(date +%s)
+        if ! "$clang" --target="$triple" -O2 -pthread "$source" -o "$out"; then
+            echo "FAIL compile $target $test"
+            failed=1
+            continue
+        fi
+        echo "ok   compile $target $test ($(($(date +%s) - start)) s, $(wc -c < "$out" | tr -d ' ') bytes)"
+        if [ "$target" = "$host" ]; then
+            if result=$("$out") && [ "$result" = "ok $test" ]; then
+                echo "ok   run     $target $test"
+            else
+                echo "FAIL run     $target $test: $result"
+                failed=1
+            fi
+        fi
+    done
+done
+command -v file > /dev/null && file "$work"/bin/* || true
+exit $failed
