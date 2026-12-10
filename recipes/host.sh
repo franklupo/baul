@@ -75,7 +75,13 @@ while IFS= read -r target_name; do
     esac
 done < <(toml_sections "$ROOT/targets.toml")
 
-printf '%s\nllvm %s\n' "$BAUL_VERSION" "$LLVM_VERSION" > "$pkg/VERSION"
+{
+    echo "baul $BAUL_VERSION"
+    echo "llvm $LLVM_VERSION"
+    echo "musl $(version musl version)"
+    echo "llvm-mingw $(version llvm-mingw version)"
+    echo "macos-minimal-sdk $(version macos-minimal-sdk version)"
+} > "$pkg/VERSION"
 
 mkdir -p "$OUT/dist"
 tar -C "$OUT/pkg" -cf - "$name" | xz -T0 -9 > "$OUT/dist/$name.tar.xz"

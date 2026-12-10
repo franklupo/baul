@@ -22,8 +22,8 @@ Hosts: windows-x64, linux-x64, macos-arm64.
 ## Use
 
 ```sh
-tar xf baul-23.1.5.1-linux-x64.tar.xz
-baul-23.1.5.1-linux-x64/bin/clang --target=x86_64-w64-mingw32 hello.c -o hello.exe
+tar xf baul-<version>-linux-x64.tar.xz
+baul-<version>-linux-x64/bin/clang --target=x86_64-w64-mingw32 hello.c -o hello.exe
 ```
 
 Each target has a config file next to clang (`bin/<triple>.cfg`) that clang reads by itself: it
@@ -38,11 +38,18 @@ cfg/              the config file of each libc, @NAME@ and @MIN@ filled in per t
 recipes/          one script per component, the target or host as argument
   targets.sh      every target: sysroot (musl.sh, mingw.sh, darwin.sh) and compiler-rt.sh
   host.sh HOST    clang and lld of HOST's LLVM release + targets -> out/dist/baul-<v>-<HOST>.tar.xz
-  release.sh      publish the version of versions.toml, once (CI, main, every test green)
+  release.sh      publish the release of this build (CI: every green run of main)
 tests/            test.sh HOST ARCHIVE: compile tests/c for every target, run the native one
 ```
 
 All recipes run on Linux, the host archives included. Windows and macOS runners only test.
+
+## Versions
+
+A version is the day of the build, `YYYYMMDD` (`YYYYMMDD.N` for the Nth build of a day). Every run of
+`main` with every test green publishes one, as a GitHub release with an archive per host and their
+sha256. The versions of LLVM, musl, llvm-mingw and macos-minimal-sdk are in the release notes and in
+the `VERSION` file of each archive.
 
 ## Licenses
 

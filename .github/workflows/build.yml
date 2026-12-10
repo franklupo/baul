@@ -11,7 +11,32 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run of main at a time: each takes the next version of the day.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # The version of this build: the day, YYYYMMDD, and .N when the day has N-1 releases already.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%Y%m%d)
+          version=$day
+          n=1
+          while gh release view "$version" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; do
+            n=$((n + 1))
+            version=$day.$n
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "baul $version"
+
   targets:
     runs-on: ubuntu-latest
     steps:
@@ -31,8 +56,10 @@ jobs:
           retention-days: 7
 
   host:
-    needs: targets
+    needs: [version, targets]
     runs-on: ubuntu-latest
+    env:
+      BAUL_VERSION: ${{ needs.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -93,9 +120,9 @@ jobs:
           done
 
   release:
-    needs: test
-    # A push to main with every test green publishes the version of versions.toml, once.
-    if: github.ref == 'refs/heads/main'
+    needs: [version, test]
+    # Every run of main with every test green is a release.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -109,4 +136,5 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          BAUL_VERSION: ${{ needs.version.outputs.version }}
         run: bash recipes/release.sh dist

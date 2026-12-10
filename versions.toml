@@ -3,10 +3,6 @@
 #
 # Every input of baul, pinned: nothing is downloaded without its sha256.
 
-# <LLVM version>.<n>: n counts the releases of baul on the same LLVM. The tag of a release is this.
-[baul]
-version = "23.1.5.1"
-
 [llvm]
 version = "23.1.5"
 major = "23"

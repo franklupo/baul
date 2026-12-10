@@ -2,23 +2,21 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Corsinvest Srl
 #
-# release.sh DIST: publishes the GitHub release of the version of versions.toml, with the archives of
-# DIST and their sha256, and its tag on the commit that was tested (GITHUB_SHA). A version released
-# already is left as it is: to publish, raise the version.
+# release.sh DIST: publishes the GitHub release BAUL_VERSION (the day, set by the CI) with the
+# archives of DIST and their sha256, and its tag on the commit that was tested (GITHUB_SHA).
 
 source "$(dirname "$0")/lib.sh"
 
 tag=$BAUL_VERSION
 dist=$1
-if gh release view "$tag" > /dev/null 2>&1; then
-    log "release $tag exists: nothing to publish"
-    exit 0
-fi
+[ "$tag" != dev ] || fail "no BAUL_VERSION: releases come from the CI"
 ls "$dist"/baul-"$tag"-*.tar.xz > /dev/null || fail "no archive of $tag in $dist"
 
 notes=$WORK/notes.md
 {
     echo "baul $tag: clang and lld $LLVM_VERSION with a sysroot for every target, one archive per host."
+    echo
+    echo "Built from $GITHUB_SHA."
     echo
     echo "| Input | Version |"
     echo "|---|---|"

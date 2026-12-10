@@ -36,7 +36,9 @@ target() { toml_get "$ROOT/targets.toml" "$1" "$2"; }
 
 LLVM_VERSION=$(version llvm version)
 LLVM_MAJOR=$(version llvm major)
-BAUL_VERSION=$(version baul version)
+# The version of baul is the day of its build, YYYYMMDD (.N for the Nth of a day): the CI sets it
+# (.github/workflows/build.yml), a local build is "dev".
+BAUL_VERSION=${BAUL_VERSION:-dev}
 
 log() { printf '== %s\n' "$*" >&2; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
