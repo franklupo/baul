@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# The experiment of a clang of baul's own: built from the pinned LLVM source for the Linux x64 host
+# (recipes/llvm.sh), then measured against the clang of the LLVM release and xclang's
+# (recipes/bench.sh, the table in the run's summary). Started by hand; nothing of it is released.
+name: llvm
+
+on:
+  workflow_dispatch:
+    inputs:
+      lto:
+        description: ThinLTO for the build of clang
+        type: choice
+        options: ['none', 'thin']
+        default: 'none'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -yq ninja-build
+      - name: Build
+        run: BAUL_LTO=${{ inputs.lto }} bash recipes/llvm.sh
+      - name: Measure
+        run: bash recipes/bench.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llvm-linux-x64-${{ inputs.lto }}
+          path: out/llvm-*.tar.xz
+          retention-days: 7

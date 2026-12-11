@@ -71,3 +71,11 @@ builtins_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-s
 builtins_sha256 = "eee3e634dcf71aa22b1333391623cf5c9965a637dc428a27b1a858c026c587f1"
 license_url = "https://raw.githubusercontent.com/WebAssembly/wasi-libc/2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13/"
 licenses = "LICENSE:2711a8b5a5cdfef0e639f96c1aca12ae23d7d64a02d0507f1bdf14d2b27bbc3a LICENSE-APACHE:a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 LICENSE-APACHE-LLVM:268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5 LICENSE-MIT:23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+
+# Only for the measure of a clang built by baul (recipes/bench.sh, .github/workflows/llvm.yml): a large C
+# file (SQLite's amalgamation) and xclang's Linux x64 toolchain to compare with.
+[bench]
+sqlite_url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sqlite_sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+xclang_url = "https://github.com/clice-io/xclang/releases/download/23.1.7.1/xclang-23.1.7.1-x86_64-unknown-linux-gnu.tar.xz"
+xclang_sha256 = "ea62b4f6e3fc690e675bbe0eb02e8877cdb1265ab868855cedda01ac989659ac"
