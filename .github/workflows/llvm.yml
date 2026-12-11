@@ -9,11 +9,11 @@ name: llvm
 on:
   workflow_dispatch:
     inputs:
-      lto:
-        description: ThinLTO for the build of clang
+      mode:
+        description: How clang is built (recipes/llvm.sh)
         type: choice
-        options: ['none', 'thin']
-        default: 'none'
+        options: ['none', 'thin', 'pgo']
+        default: 'pgo'
 
 permissions:
   contents: read
@@ -27,11 +27,11 @@ jobs:
       - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -yq ninja-build
       - name: Build
-        run: BAUL_LTO=${{ inputs.lto }} bash recipes/llvm.sh
+        run: BAUL_LLVM=${{ inputs.mode }} bash recipes/llvm.sh
       - name: Measure
         run: bash recipes/bench.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: llvm-linux-x64-${{ inputs.lto }}
+          name: llvm-linux-x64-${{ inputs.mode }}
           path: out/llvm-*.tar.xz
           retention-days: 7
