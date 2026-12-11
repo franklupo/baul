@@ -48,7 +48,7 @@ configure() {
         -DCMAKE_AR="$llvm/bin/llvm-ar" -DCMAKE_RANLIB="$llvm/bin/llvm-ranlib" \
         -DLLVM_USE_LINKER=lld \
         -DLLVM_ENABLE_PROJECTS="clang;lld" \
-        -DLLVM_TARGETS_TO_BUILD="X86;AArch64;ARM;SystemZ;WebAssembly" \
+        -DLLVM_TARGETS_TO_BUILD="X86;AArch64;ARM;WebAssembly" \
         -DLLVM_ENABLE_ASSERTIONS=OFF \
         -DLLVM_APPEND_VC_REV=OFF \
         -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON \
