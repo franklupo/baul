@@ -154,7 +154,8 @@ jobs:
           name: baul-${{ matrix.host }}
           path: dist
       - uses: bytecodealliance/actions/wasmtime/setup@v1
-      - name: qemu-user, to run the arm and s390x Linux targets
+      - name: qemu-user, to run the arm Linux targets
+        # (and s390x when enabled)
         if: matrix.host == 'linux-x64'
         # The runner's mirrors fail now and then: three tries, the package under its new and old name.
         run: |

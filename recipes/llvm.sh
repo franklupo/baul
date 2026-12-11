@@ -56,6 +56,7 @@ configure() {
         -DLLVM_PARALLEL_LINK_JOBS=1 \
         -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_DOCS=OFF \
         -DCLANG_INCLUDE_TESTS=OFF -DCLANG_INCLUDE_DOCS=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
+        -DCLANG_PLUGIN_SUPPORT=OFF -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_OBJC_REWRITER=OFF \
         -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_LIBEDIT=OFF \
         -DLLVM_ENABLE_LIBPFM=OFF -DLLVM_ENABLE_BINDINGS=OFF \
         "$@"
@@ -73,8 +74,9 @@ train() {
     "$llvm/bin/clang" -E -P "$work/sqlite3.c" -o "$work/sqlite.i"
     export LLVM_PROFILE_FILE=$work/raw/%m-%p.profraw
     local triple opt
+    # s390x-unknown-linux-gnu (disabled: SystemZ backend is not built)
     for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf \
-        s390x-unknown-linux-gnu x86_64-w64-windows-gnu arm64-apple-macos wasm32-unknown-wasip1; do
+        x86_64-w64-windows-gnu arm64-apple-macos wasm32-unknown-wasip1; do
         for opt in -O0 -O2; do
             if "$clang" --no-default-config --target=$triple -c $opt -w -x c "$work/sqlite.i" -o "$work/s.o"; then
                 case $triple in
@@ -87,15 +89,21 @@ train() {
         done
     done
     "$clang" --no-default-config -E -dM -x c "$work/sqlite3.c" > /dev/null
+    "$clang" --no-default-config -fsyntax-only -Xclang -ast-dump=json -w -x c "$work/sqlite.i" > /dev/null
     unset LLVM_PROFILE_FILE
     "$llvm/bin/llvm-profdata" merge -output="$profile" "$work"/raw/*.profraw
     log "trained: $(ls "$work"/raw | wc -l) profiles"
 }
 
 start=$SECONDS
+gc_flags=(
+    -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections"
+    -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections"
+    -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections"
+)
 case $mode in
-    none) configure "$WORK/build/llvm" "$OUT/llvm" ;;
-    thin) configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin ;;
+    none) configure "$WORK/build/llvm" "$OUT/llvm" "${gc_flags[@]}" ;;
+    thin) configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin "${gc_flags[@]}" ;;
     pgo)
         # The profile runtime the instrumented clang links: the builder leaves the .a files of its lib out.
         extract "$(llvm_archive linux-x64)" "$llvm" "lib/clang/$LLVM_MAJOR/lib/*/libclang_rt.profile*"
@@ -104,10 +112,12 @@ case $mode in
         log "instrumented in $(( (SECONDS - start) / 60 )) min"
         train "$WORK/llvm-instrumented/bin/clang" "$WORK/clang.profdata"
         log "trained in $(( (SECONDS - start) / 60 )) min"
+        pgo_warn="-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
         configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin \
             -DLLVM_PROFDATA_FILE="$WORK/clang.profdata" \
-            -DCMAKE_C_FLAGS="-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date" \
-            -DCMAKE_CXX_FLAGS="-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
+            -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections $pgo_warn" \
+            -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections $pgo_warn" \
+            -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections"
         ;;
 esac
 ninja -C "$WORK/build/llvm" install-distribution-stripped

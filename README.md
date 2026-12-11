@@ -13,14 +13,14 @@ Status: prototype, the 9 targets of Maola and 3 hosts.
 
 | Name | Triple | libc |
 |---|---|---|
-| linux-x64, linux-x86, linux-arm64, linux-arm, linux-s390x | `x86_64-`, `i686-`, `aarch64-`, `s390x-unknown-linux-musl`, `armv7-unknown-linux-musleabihf` | musl, static |
+| linux-x64, linux-x86, linux-arm64, linux-arm | `x86_64-`, `i686-`, `aarch64-`, `armv7-unknown-linux-musleabihf` | musl, static |
 | windows-x64, windows-x86, windows-arm64 | `x86_64-`, `i686-`, `aarch64-w64-mingw32` | mingw-w64 (UCRT), static |
 | macos-x64, macos-arm64 | `x86_64-`, `arm64-apple-macos` | headers of Apple's open source releases, libSystem.tbd generated from them |
 | wasi-wasm32 | `wasm32-wasip1` | wasi-libc (from wasi-sdk), no threads |
 
 Hosts: windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64. There is no host archive for
 Intel Macs or 32 bit Windows: LLVM publishes no clang for them. Both are targets.
-The Windows archives have no linux-s390x: LLVM's clang for Windows has no SystemZ backend.
+<!-- The Windows archives have no linux-s390x: LLVM's clang for Windows has no SystemZ backend. -->
 
 ## Use
 

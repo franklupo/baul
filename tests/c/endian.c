@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Corsinvest Srl
 //
 // Byte order: what the compiler says (__BYTE_ORDER__) must be what the machine does, also through
-// the compiler-rt or libc byte swap. s390x is the big endian target.
+// the compiler-rt or libc byte swap. (s390x was the big endian target, currently disabled.)
 
 #include <stdint.h>
 #include <stdio.h>
