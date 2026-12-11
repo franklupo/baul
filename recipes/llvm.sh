@@ -27,7 +27,7 @@ if [ ! -f "$src/llvm/CMakeLists.txt" ]; then
     tar -x -f "$(fetch "$(version llvm source_url)" "$(version llvm source_sha256)")" -C "$src" \
         --strip-components=1 \
         --exclude="$top/flang" --exclude="$top/mlir" --exclude="$top/lldb" --exclude="$top/polly" \
-        --exclude="$top/bolt" --exclude="$top/openmp" --exclude="$top/libcxx" --exclude="$top/libc" \
+        --exclude="$top/bolt" --exclude="$top/openmp" --exclude="$top/libcxx" \
         --exclude="$top/clang-tools-extra" --exclude="$top/compiler-rt" \
         --exclude="$top/llvm/test" --exclude="$top/clang/test" --exclude="$top/lld/test" \
         --exclude="$top/llvm/unittests" --exclude="$top/clang/unittests" --exclude="$top/lld/unittests"
