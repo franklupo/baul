@@ -82,10 +82,31 @@ def check(name, pinned, latest, link):
 
 
 # Newer releases of the inputs.
+# LLVM: a newer release is of use only with a binary for every host of versions.toml (the file
+# name of each pinned url, with the new version); one without is listed with what it lacks. A new
+# major means the pinned one gets no more fixes: LLVM fixes only its latest major.
 try:
-    tag = github("repos/llvm/llvm-project/releases/latest")["tag_name"]
-    check("LLVM", versions["llvm"]["version"], tag.removeprefix("llvmorg-"),
-          f"https://github.com/llvm/llvm-project/releases/tag/{tag}")
+    pinned = versions["llvm"]["version"]
+    hosts = {name.removeprefix("host."): os.path.basename(entry["url"])
+             for name, entry in versions.items() if name.startswith("host.")}
+    releases = github("repos/llvm/llvm-project/releases?per_page=30")
+    for release in sorted(releases, key=lambda r: version_key(r["tag_name"]), reverse=True):
+        tag = release["tag_name"]
+        if release["prerelease"] or release["draft"] or not re.fullmatch(r"llvmorg-\d+\.\d+\.\d+", tag):
+            continue
+        latest = tag.removeprefix("llvmorg-")
+        if version_key(latest) <= version_key(pinned):
+            continue
+        assets = {a["name"] for a in release["assets"]}
+        missing = [h for h, f in sorted(hosts.items()) if f.replace(pinned, latest) not in assets]
+        link = f"https://github.com/llvm/llvm-project/releases/tag/{tag}"
+        note = f", a new major: LLVM {version_key(pinned)[0]} gets no more fixes" \
+            if version_key(latest)[0] > version_key(pinned)[0] else ""
+        if missing:
+            updates.append(f"| LLVM | {pinned} | [{latest}]({link}){note}, not usable: no binary for {', '.join(missing)} |")
+        else:
+            updates.append(f"| LLVM | {pinned} | [{latest}]({link}){note} |")
+            break  # the newest usable one: the older ones are of no more use
 except Exception as e:
     errors.append(f"LLVM: {e}")
 try:
