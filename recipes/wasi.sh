@@ -24,6 +24,10 @@ if [ ! -d "$rt/$runtime" ]; then
     extract "$(fetch "$(version wasi-sdk builtins_url)" "$(version wasi-sdk builtins_sha256)")" "$rt"
 fi
 
+built_with=$(sed -n 's/^llvm-version: *//p' "$src/VERSION")
+[ "$built_with" = "$(version wasi-sdk llvm_version)" ] ||
+    fail "wasi-sdk was built with LLVM $built_with, versions.toml says $(version wasi-sdk llvm_version)"
+
 dest=$OUT/targets/$name
 rm -rf "$dest"
 mkdir -p "$dest/include" "$dest/lib"

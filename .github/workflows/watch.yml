@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# Every Monday: newer inputs, unpinned musl fixes and CVEs of the pinned versions (recipes/watch.py),
+# in one open issue labeled `watch`, updated each week and closed when nothing is left.
+
+name: watch
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look upstream
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 recipes/watch.py report.md
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create watch --color FBCA04 --description "Upstream news for baul's inputs" 2> /dev/null || true
+          issue=$(gh issue list --label watch --state open --json number --jq '.[0].number // empty')
+          if [ -s report.md ]; then
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file report.md
+              gh issue comment "$issue" --body "Updated on $(date -u +%Y-%m-%d)."
+            else
+              gh issue create --title "baul: upstream news for the inputs" --label watch --body-file report.md
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Nothing left to look at on $(date -u +%Y-%m-%d)."
+          fi

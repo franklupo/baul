@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# watch.py OUT: what baul should look at, as Markdown in OUT (empty when there is nothing):
+#   - an input of versions.toml with a newer release upstream;
+#   - a musl commit after the pinned release that reads like a security fix and is not pinned yet;
+#   - a CVE that the NVD database matches against the pinned version of a component that ends up
+#     inside the programs (musl, mingw-w64, wasi-libc) or builds them (LLVM: clang, lld, compiler-rt),
+#     published after that version: an older one is known, and NVD matches old ones loosely. LLVM is
+#     three versions: ours, and those llvm-mingw and wasi-sdk built their compiler-rt with. musl's
+#     findings concern wasi-libc too, which carries musl's code.
+# It does not look at the C libraries Maola downloads, nor at libSystem, which macOS updates.
+# Only the standard library: it runs on any runner. GITHUB_TOKEN, when set, raises GitHub's limits.
+
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+out = sys.argv[1]
+
+
+def toml(path):
+    """The string values of a flat toml file: {section: {key: value}}."""
+    data, section = {}, None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if m := re.fullmatch(r"\[([^\]]+)\]", line):
+                section = data.setdefault(m.group(1), {})
+            elif section is not None and (m := re.fullmatch(r'(\w+)\s*=\s*"(.*)"', line)):
+                section[m.group(1)] = m.group(2)
+    return data
+
+
+def get(url, accept="application/json", github=False):
+    headers = {"User-Agent": "baul-watch", "Accept": accept}
+    if github and os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
+                return r.read().decode("utf-8")
+        except Exception as e:  # a flaky service must not hide the rest of the report
+            error = e
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"{url}: {error}")
+
+
+def github(path):
+    return json.loads(get("https://api.github.com/" + path, "application/vnd.github+json", github=True))
+
+
+def version_key(text):
+    return [int(n) for n in re.findall(r"\d+", text)]
+
+
+def released(url):
+    """When the file at URL was published: the day of its Last-Modified."""
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "baul-watch"})
+    with urllib.request.urlopen(request, timeout=60) as r:
+        return time.strftime("%Y-%m-%d", time.strptime(r.headers["Last-Modified"], "%a, %d %b %Y %H:%M:%S GMT"))
+
+
+def published(repo, tag):
+    return github(f"repos/{repo}/releases/tags/{tag}")["published_at"][:10]
+
+
+versions = toml(os.path.join(ROOT, "versions.toml"))
+updates, fixes, cves, errors = [], [], [], []
+
+
+def check(name, pinned, latest, link):
+    if version_key(latest) > version_key(pinned):
+        updates.append(f"| {name} | {pinned} | [{latest}]({link}) |")
+
+
+# Newer releases of the inputs.
+try:
+    tag = github("repos/llvm/llvm-project/releases/latest")["tag_name"]
+    check("LLVM", versions["llvm"]["version"], tag.removeprefix("llvmorg-"),
+          f"https://github.com/llvm/llvm-project/releases/tag/{tag}")
+except Exception as e:
+    errors.append(f"LLVM: {e}")
+try:
+    tag = github("repos/mstorsjo/llvm-mingw/releases/latest")["tag_name"]
+    check("llvm-mingw", versions["llvm-mingw"]["version"], tag, f"https://github.com/mstorsjo/llvm-mingw/releases/tag/{tag}")
+except Exception as e:
+    errors.append(f"llvm-mingw: {e}")
+try:
+    tag = github("repos/WebAssembly/wasi-sdk/releases/latest")["tag_name"]
+    check("wasi-sdk", versions["wasi-sdk"]["version"], tag.removeprefix("wasi-sdk-") + ".0",
+          f"https://github.com/WebAssembly/wasi-sdk/releases/tag/{tag}")
+except Exception as e:
+    errors.append(f"wasi-sdk: {e}")
+try:
+    head = github("repos/tinygo-org/macos-minimal-sdk/commits/main")
+    pinned = versions["macos-minimal-sdk"]["version"]
+    if head["sha"] != pinned:
+        updates.append(f"| macos-minimal-sdk | {pinned[:12]} | [{head['sha'][:12]}]"
+                       f"(https://github.com/tinygo-org/macos-minimal-sdk/compare/{pinned}...{head['sha']}) |")
+except Exception as e:
+    errors.append(f"macos-minimal-sdk: {e}")
+try:
+    releases = re.findall(r"musl-(\d+\.\d+\.\d+)\.tar\.gz", get("https://musl.libc.org/releases.html", "text/html"))
+    latest = max(releases, key=version_key)
+    check("musl", versions["musl"]["version"], latest, "https://musl.libc.org/releases.html")
+except Exception as e:
+    errors.append(f"musl releases: {e}")
+
+# musl commits that read like security fixes, not pinned yet (the last commits of master).
+SECURITY = re.compile(r"CVE-\d{4}-\d+|security|overflow|out[- ]of[- ]bounds|memory corruption|use[- ]after[- ]free", re.I)
+try:
+    musl_date = released(versions["musl"]["url"])
+    pinned = {pin.split(":")[0] for pin in versions["musl"].get("patches", "").split()}
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    feed = ET.fromstring(get("https://git.musl-libc.org/cgit/musl/atom/?h=master", "application/atom+xml"))
+    for entry in feed.findall("a:entry", ns):
+        commit = entry.findtext("a:id", "", ns).strip()
+        title = entry.findtext("a:title", "", ns).strip()
+        body = entry.findtext("a:content", "", ns)
+        date = entry.findtext("a:updated", "", ns)[:10]
+        if commit in pinned or date < musl_date or not SECURITY.search(title + "\n" + body):
+            continue
+        cve = " ".join(sorted(set(re.findall(r"CVE-\d{4}-\d+", title + body))))
+        fixes.append(f"| {date} | [{commit[:12]}](https://git.musl-libc.org/cgit/musl/commit/?id={commit}) | "
+                     f"{title.replace('|', '/')} | {cve} |")
+except Exception as e:
+    errors.append(f"musl commits: {e}")
+
+# The LLVM of llvm-mingw, as its build script says, must be the one versions.toml pins.
+try:
+    script = get(f"https://api.github.com/repos/mstorsjo/llvm-mingw/contents/build-llvm.sh?ref={versions['llvm-mingw']['version']}",
+                 "application/vnd.github.raw", github=True)
+    built_with = re.search(r"LLVM_VERSION:=llvmorg-([\d.]+)", script).group(1)
+    if built_with != versions["llvm-mingw"]["llvm_version"]:
+        errors.append(f"llvm-mingw {versions['llvm-mingw']['version']} was built with LLVM {built_with}, "
+                      f"versions.toml says {versions['llvm-mingw']['llvm_version']}")
+except Exception as e:
+    errors.append(f"LLVM of llvm-mingw: {e}")
+
+# CVEs of the pinned versions, from NVD (5 requests in 30 s without a key: one every 7 s).
+mingw_version = None
+try:
+    # llvm-mingw names the mingw-w64 it built in its release notes; without it, the product as a whole.
+    notes = github(f"repos/mstorsjo/llvm-mingw/releases/tags/{versions['llvm-mingw']['version']}")["body"] or ""
+    if m := re.search(r"mingw-w64[^\d]{0,20}(v?\d+\.\d+(?:\.\d+)?)", notes):
+        mingw_version = m.group(1).lstrip("v")
+except Exception as e:
+    errors.append(f"mingw-w64 version: {e}")
+def since(what):
+    try:
+        return what()
+    except Exception as e:
+        errors.append(f"release date: {e}")
+        return "0000-00-00"
+
+
+# (name, query, published since); LLVM's CVEs of parts baul does not carry are left out.
+queries = [
+    ("musl " + versions["musl"]["version"] + " (and wasi-libc)", "virtualMatchString=cpe:2.3:a:musl-libc:musl:" + versions["musl"]["version"],
+     since(lambda: released(versions["musl"]["url"]))),
+    ("LLVM " + versions["llvm"]["version"], "virtualMatchString=cpe:2.3:a:llvm:llvm:" + versions["llvm"]["version"],
+     since(lambda: published("llvm/llvm-project", "llvmorg-" + versions["llvm"]["version"]))),
+    ("LLVM " + versions["llvm-mingw"]["llvm_version"] + " (compiler-rt of llvm-mingw)",
+     "virtualMatchString=cpe:2.3:a:llvm:llvm:" + versions["llvm-mingw"]["llvm_version"],
+     since(lambda: published("mstorsjo/llvm-mingw", versions["llvm-mingw"]["version"]))),
+    ("LLVM " + versions["wasi-sdk"]["llvm_version"] + " (compiler-rt of wasi-sdk)",
+     "virtualMatchString=cpe:2.3:a:llvm:llvm:" + versions["wasi-sdk"]["llvm_version"],
+     since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
+    ("mingw-w64 " + (mingw_version or "(any)"), "virtualMatchString=cpe:2.3:a:mingw-w64_project:mingw-w64:" + (mingw_version or "*"),
+     since(lambda: published("mstorsjo/llvm-mingw", versions["llvm-mingw"]["version"]))),
+    ("wasi-libc", "keywordSearch=wasi-libc",
+     since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
+]
+NOT_CARRIED = re.compile(r"\b(mlir|flang|lldb|libc\+\+|polly|openmp|bolt|clangd|clang-tidy|llvm-objdump|llvm-readobj)\b", re.I)
+for name, query, after in queries:
+    try:
+        data = json.loads(get("https://services.nvd.nist.gov/rest/json/cves/2.0?" + query + "&resultsPerPage=200"))
+        for item in data.get("vulnerabilities", []):
+            cve = item["cve"]
+            metrics = cve.get("metrics", {})
+            score = next((m[0]["cvssData"]["baseScore"] for key in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30")
+                          if (m := metrics.get(key))), "")
+            text = next((d["value"] for d in cve.get("descriptions", []) if d["lang"] == "en"), "")
+            if cve.get("published", "")[:10] < after or (name.startswith("LLVM") and NOT_CARRIED.search(text)):
+                continue
+            text = re.sub(r"\s+", " ", text)[:160].replace("|", "/")
+            cves.append(f"| {name} | [{cve['id']}](https://nvd.nist.gov/vuln/detail/{cve['id']}) | "
+                        f"{cve.get('published', '')[:10]} | {score} | {text} |")
+    except Exception as e:
+        errors.append(f"NVD {name}: {e}")
+    time.sleep(7)
+
+report = []
+if updates:
+    report += ["## Newer releases", "", "| Input | Pinned | Latest |", "|---|---|---|", *updates, ""]
+if fixes:
+    report += ["## musl commits that read like security fixes, not pinned (they concern wasi-libc too)",
+               "", f"Commits of master after the pinned release ({musl_date}).",
+               "", "| Date | Commit | Title | CVE |", "|---|---|---|---|", *fixes, ""]
+if cves:
+    report += ["## CVEs that NVD matches against the pinned versions", "",
+               "Published after the pinned release of each component.", "",
+               "| Component | CVE | Published | CVSS | Description |", "|---|---|---|---|---|", *cves, ""]
+if errors:
+    report += ["## Checks that failed", "", *[f"- {e}" for e in errors], ""]
+with open(out, "w", encoding="utf-8", newline="\n") as f:
+    if report:
+        f.write("What baul's inputs have new upstream, from recipes/watch.py. Each finding asks for a look, "
+                "not always for a change: an update is a new pin in versions.toml, and the next green build of "
+                "main is its release.\n\n" + "\n".join(report))
+print("\n".join(report) or "nothing to report")

@@ -47,6 +47,8 @@ patches = "67219f0130ec7c876ac0b299046460fad31caabf:1d0be2e72b9d5bd16546b923aa8a
 # mingw-w64 (UCRT) headers, CRT, winpthreads and compiler-rt builtins, built by llvm-mingw.
 [llvm-mingw]
 version = "20261202"
+# The LLVM it was built with, so its compiler-rt builtins (build-llvm.sh, LLVM_VERSION): recipes/watch.py checks it.
+llvm_version = "23.1.7"
 url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz"
 sha256 = "a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b"
 
@@ -61,6 +63,8 @@ libsystem_version = "1439.141.1"
 # commit wasi-sdk built, as "<file>:<sha256>".
 [wasi-sdk]
 version = "34.0"
+# The LLVM it was built with, so its compiler-rt builtins: the VERSION file of the sysroot, checked by recipes/wasi.sh.
+llvm_version = "23.1.0"
 sysroot_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sysroot-34.0.tar.gz"
 sysroot_sha256 = "9d813544eeebe38b7b8f2244ed591de46b6db812c6dd1a257ff9f0d2a905a2be"
 builtins_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/libclang_rt-34.0.tar.gz"
