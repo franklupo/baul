@@ -34,4 +34,5 @@ jobs:
         with:
           name: llvm-linux-x64-${{ inputs.mode }}
           path: out/llvm-*.tar.xz
-          retention-days: 7
+          # build.yml takes it from here for its archives with the clang of baul.
+          retention-days: 30

@@ -6,6 +6,8 @@
 # lld and clang's own headers from the LLVM release of HOST, then adds what recipes/targets.sh built
 # (out/targets, out/resource, out/licenses) and one config file per target. Nothing is compiled here:
 # a Linux machine packs the archive of every host.
+# With BAUL_OWN_LLVM, the path of an archive of recipes/llvm.sh, clang and lld are that one, the clang
+# baul built (one program, llvm, every tool a link to it), and the archive is baul-<version>-<HOST>-own.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -14,8 +16,19 @@ exe=$(version "host.$host" exe)
 [ -n "$(version "host.$host" url)" ] || fail "no host $host in versions.toml"
 [ -d "$OUT/targets" ] || fail "no targets in $OUT/targets: run recipes/targets.sh first"
 
-src=$WORK/host/$host
-if [ ! -x "$src/bin/clang$exe" ]; then
+own=${BAUL_OWN_LLVM:-}
+if [ -n "$own" ]; then
+    src=$WORK/host/$host-own
+    rm -rf "$src"
+    extract "$own" "$src"
+    # The license of LLVM, from the source the clang was built from.
+    extract "$(fetch "$(version llvm source_url)" "$(version llvm source_sha256)")" "$WORK/llvm-license" \
+        "llvm-project-$LLVM_VERSION.src/llvm/LICENSE.TXT"
+    cp "$WORK/llvm-license/llvm/LICENSE.TXT" "$src/LICENSE.TXT"
+else
+    src=$WORK/host/$host
+fi
+if [ -z "$own" ] && [ ! -x "$src/bin/clang$exe" ]; then
     rm -rf "$src"
     archive=$(llvm_archive "$host")
     # Each release names its files its own way (clang-23 next to clang on Linux and macOS only): list
@@ -28,7 +41,7 @@ if [ ! -x "$src/bin/clang$exe" ]; then
         -T "$WORK/host-$host.list"
 fi
 
-name=baul-$BAUL_VERSION-$host
+name=baul-$BAUL_VERSION-$host${own:+-own}
 pkg=$OUT/pkg/$name
 rm -rf "$pkg"
 mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
@@ -37,9 +50,22 @@ mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 # ld64.lld, lld-link, wasm-ld) must be there. On Linux and macOS they are symbolic links to lld; on Windows,
 # where the release has a copy of 73 MB for each, they are hard links to one file: the archive and
 # the disk hold it once (GNU tar, bsdtar and .NET's TarFile extract hard links).
-cp -a "$src/bin/." "$pkg/bin/"
-[ -e "$pkg/bin/lld$exe" ] || fail "no lld$exe in the LLVM release of $host"
-for tool in ld.lld ld64.lld lld-link wasm-ld; do
+# The clang of baul is one program, llvm: clang, clang-<major>, the names of lld and dsymutil are
+# links to it, as above.
+if [ -n "$own" ]; then
+    cp "$src/bin/llvm$exe" "$pkg/bin/llvm$exe"
+    for tool in clang "clang-$LLVM_MAJOR" ld.lld ld64.lld lld-link wasm-ld dsymutil; do
+        if [ -n "$exe" ]; then
+            ln "$pkg/bin/llvm$exe" "$pkg/bin/$tool$exe"
+        else
+            ln -s llvm "$pkg/bin/$tool"
+        fi
+    done
+    [ -n "$exe" ] && rm "$pkg/bin/llvm$exe"
+fi
+[ -n "$own" ] || cp -a "$src/bin/." "$pkg/bin/"
+[ -n "$own" ] || [ -e "$pkg/bin/lld$exe" ] || fail "no lld$exe in the LLVM release of $host"
+[ -n "$own" ] || for tool in ld.lld ld64.lld lld-link wasm-ld; do
     rm -f "$pkg/bin/$tool$exe"
     if [ -n "$exe" ]; then
         ln "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
@@ -48,7 +74,7 @@ for tool in ld.lld ld64.lld lld-link wasm-ld; do
     fi
 done
 # On Windows lld.exe itself is called by no one: only its other names stay.
-[ -n "$exe" ] && rm "$pkg/bin/lld$exe"
+[ -z "$own" ] && [ -n "$exe" ] && rm "$pkg/bin/lld$exe"
 [ -e "$pkg/bin/clang$exe" ] || fail "no clang$exe in the LLVM release of $host"
 
 cp -a "$src/lib/clang/$LLVM_MAJOR/include" "$pkg/lib/clang/$LLVM_MAJOR/include"
@@ -84,7 +110,7 @@ done < <(toml_sections "$pkg/targets.toml")
 
 {
     echo "baul $BAUL_VERSION"
-    echo "llvm $LLVM_VERSION"
+    echo "llvm $LLVM_VERSION${own:+ (built by baul)}"
     echo "musl $(version musl version)"
     echo "llvm-mingw $(version llvm-mingw version)"
     echo "macos-minimal-sdk $(version macos-minimal-sdk version)"

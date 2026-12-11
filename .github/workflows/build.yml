@@ -2,6 +2,10 @@
 # Copyright (c) 2026 Corsinvest Srl
 #
 # targets (once) -> host archives (one per host, packed on Linux) -> test on each host's own runner.
+# Started by hand, `compiler` says which clang goes into the archives: official, the LLVM release (as
+# on every push); own, the clang baul built (the artifact llvm-<host>-<mode> of the run `llvm_run` of
+# llvm.yml) where there is one, the LLVM release elsewhere; both, an archive of each, -own for the
+# second. Only an official build is released: the clang of baul is an experiment.
 
 name: build
 
@@ -18,6 +22,16 @@ on:
       - 'recipes/watch.py'
   pull_request:
   workflow_dispatch:
+    inputs:
+      compiler:
+        description: The clang of the archives
+        type: choice
+        options: ['official', 'own', 'both']
+        default: 'official'
+      llvm_run:
+        description: For own and both, the id of the run of llvm.yml whose clang to take
+        type: string
+        default: ''
 
 # One run of main at a time: each takes the next version of the day.
 concurrency:
@@ -66,8 +80,12 @@ jobs:
   host:
     needs: [version, targets]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     env:
       BAUL_VERSION: ${{ needs.version.outputs.version }}
+      COMPILER: ${{ inputs.compiler || 'official' }}
     strategy:
       fail-fast: false
       matrix:
@@ -81,11 +99,27 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: targets
+      - name: The clang of baul for this host, if the run of llvm.yml has one
+        if: env.COMPILER != 'official'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: llvm-${{ matrix.host }}-*
+          path: own
+          merge-multiple: true
+          run-id: ${{ inputs.llvm_run }}
+          github-token: ${{ github.token }}
       - name: Pack the archive
         run: |
           mkdir -p out
           tar -C out -xf targets.tar
-          bash recipes/host.sh ${{ matrix.host }}
+          own=$(ls own/llvm-*.tar.xz 2> /dev/null | head -1 || true)
+          if [ "$COMPILER" != own ] || [ -z "$own" ]; then
+            bash recipes/host.sh ${{ matrix.host }}
+          fi
+          if [ "$COMPILER" != official ] && [ -n "$own" ]; then
+            BAUL_OWN_LLVM=$PWD/$own bash recipes/host.sh ${{ matrix.host }}
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: baul-${{ matrix.host }}
@@ -130,8 +164,13 @@ jobs:
             sleep 20
           done
           exit 1
-      - name: Compile for every target, run those this machine can run
-        run: bash tests/test.sh ${{ matrix.host }} dist/baul-*-${{ matrix.host }}.tar.xz
+      - name: Compile for every target, run those this machine can run (each archive of the host)
+        run: |
+          for archive in dist/baul-*-${{ matrix.host }}.tar.xz dist/baul-*-${{ matrix.host }}-own.tar.xz; do
+            [ -f "$archive" ] || continue
+            echo "== $archive"
+            bash tests/test.sh ${{ matrix.host }} "$archive"
+          done
       - name: Check libSystem.tbd against Xcode's SDK
         if: matrix.host == 'macos-arm64'
         run: |
@@ -141,8 +180,8 @@ jobs:
 
   release:
     needs: [version, test]
-    # Every run of main with every test green is a release.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Every run of main with every test green is a release, with the official clang only.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (inputs.compiler || 'official') == 'official'
     runs-on: ubuntu-latest
     permissions:
       contents: write
