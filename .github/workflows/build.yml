@@ -8,6 +8,14 @@ name: build
 on:
   push:
     branches: [main]
+    # What does not go into an archive makes no build, and so no release.
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/llvm.yml'
+      - '.github/workflows/watch.yml'
+      - 'recipes/llvm.sh'
+      - 'recipes/bench.sh'
+      - 'recipes/watch.py'
   pull_request:
   workflow_dispatch:
 
