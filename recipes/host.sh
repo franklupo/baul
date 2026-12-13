@@ -51,20 +51,14 @@ mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 # where the release has a copy of 73 MB for each, they are hard links to one file: the archive and
 # the disk hold it once (GNU tar, bsdtar and .NET's TarFile extract hard links).
 # The clang of baul is one program, llvm: clang, clang-<major>, the names of lld and dsymutil are
-# links to it, as above. On Windows it is clang, lld and dsymutil, as in the LLVM release: there the
-# one program cannot start its cc1 (recipes/llvm.sh).
+# symbolic links to it on Linux and macOS, and on Windows copies of recipes/launcher.c, which runs
+# llvm.exe (made below, once the sysroots are in the package).
 multi=
 [ -n "$own" ] && [ -e "$src/bin/llvm$exe" ] && multi=1
+names=(clang "clang-$LLVM_MAJOR" ld.lld ld64.lld lld-link wasm-ld dsymutil)
 if [ -n "$multi" ]; then
     cp "$src/bin/llvm$exe" "$pkg/bin/llvm$exe"
-    for tool in clang "clang-$LLVM_MAJOR" ld.lld ld64.lld lld-link wasm-ld dsymutil; do
-        if [ -n "$exe" ]; then
-            ln "$pkg/bin/llvm$exe" "$pkg/bin/$tool$exe"
-        else
-            ln -s llvm "$pkg/bin/$tool"
-        fi
-    done
-    [ -n "$exe" ] && rm "$pkg/bin/llvm$exe"
+    [ -n "$exe" ] || for tool in "${names[@]}"; do ln -s llvm "$pkg/bin/$tool"; done
 else
     if [ -n "$own" ]; then
         for tool in clang lld dsymutil; do cp "$src/bin/$tool$exe" "$pkg/bin/"; done
@@ -83,7 +77,7 @@ else
     # On Windows lld.exe itself is called by no one: only its other names stay.
     [ -z "$exe" ] || rm "$pkg/bin/lld$exe"
 fi
-[ -e "$pkg/bin/clang$exe" ] || fail "no clang$exe in the LLVM release of $host"
+[ -e "$pkg/bin/clang$exe" ] || [ -n "$multi" ] || fail "no clang$exe in the LLVM release of $host"
 
 cp -a "$src/lib/clang/$LLVM_MAJOR/include" "$pkg/lib/clang/$LLVM_MAJOR/include"
 cp -a "$OUT/resource/lib/." "$pkg/lib/clang/$LLVM_MAJOR/lib/"
@@ -115,6 +109,15 @@ while IFS= read -r target_name; do
         *) cp "$pkg/bin/$triple.cfg" "$pkg/bin/$runtime.cfg" ;;
     esac
 done < <(toml_sections "$pkg/targets.toml")
+
+# The launcher of llvm.exe, built for this Windows host by the builder clang with the package's own
+# config file, sysroot and compiler-rt, then copied under each name.
+if [ -n "$multi" ] && [ -n "$exe" ]; then
+    triple=$(target "$host" triple)
+    "$(builder)/bin/clang" --config="$pkg/bin/$triple.cfg" -resource-dir "$pkg/lib/clang/$LLVM_MAJOR" \
+        -Os -municode -s -Wl,--no-insert-timestamp "$ROOT/recipes/launcher.c" -o "$WORK/launcher-$host.exe"
+    for tool in "${names[@]}"; do cp "$WORK/launcher-$host.exe" "$pkg/bin/$tool$exe"; done
+fi
 
 # A file the same in more targets (the headers of mingw-w64 and of macOS, one for each architecture)
 # is kept once: the others are hard links to it, as the names of lld are.

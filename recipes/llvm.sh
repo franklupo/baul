@@ -5,8 +5,7 @@
 # llvm.sh [HOST]: clang, lld and dsymutil built from the pinned LLVM source for HOST (default
 # linux-x64), in out/llvm, and archived as out/llvm-<version>-<HOST>-<mode>.tar.xz. The clang of
 # baul's own: only options of the build, never a patch to LLVM. One program, llvm, holds every tool
-# (LLVM_TOOL_LLVM_DRIVER_BUILD; not on Windows, see below), with the backends of baul's targets
-# only. Where it runs:
+# (LLVM_TOOL_LLVM_DRIVER_BUILD), with the backends of baul's targets only. Where it runs:
 #   linux-x64, linux-arm64  on a Linux of that machine, built by the clang of its LLVM release;
 #   macos-arm64             on a Mac with Xcode's SDK, built by the clang of its LLVM release, linked
 #                           by ld64.lld (Apple's ld cannot read the bitcode of ThinLTO);
@@ -68,18 +67,14 @@ case $host in
         cc=$mingw/bin/$arch-w64-mingw32-clang cxx=$mingw/bin/$arch-w64-mingw32-clang++
         ar=$mingw/bin/llvm-ar ranlib=$mingw/bin/llvm-ranlib
         # The tools the build runs (llvm-tblgen, clang-tblgen) are built for Linux by the builder clang.
-        # The default target is the one of the LLVM release for Windows. No one program here: clang
-        # starts its cc1 as "<its own path> <its name> -cc1", and only where its path resolves to llvm
-        # (a symbolic link) is that a command llvm knows; clang.exe as a hard link would start
-        # "clang.exe clang.exe -cc1". So clang, lld and dsymutil, as the LLVM release has them.
+        # The default target is the one of the LLVM release for Windows. The names of llvm.exe are
+        # launchers (recipes/launcher.c, made by recipes/host.sh).
         host_flags=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=$processor
             -DCMAKE_RC_COMPILER="$mingw/bin/$arch-w64-mingw32-windres"
             -DCMAKE_STRIP="$mingw/bin/llvm-strip"
             -DLLVM_HOST_TRIPLE=$arch-w64-windows-gnu
             -DLLVM_DEFAULT_TARGET_TRIPLE=$arch-pc-windows-msvc
-            "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_C_COMPILER=$llvm/bin/clang;-DCMAKE_CXX_COMPILER=$llvm/bin/clang++"
-            -DLLVM_TOOL_LLVM_DRIVER_BUILD=OFF
-            -DLLVM_DISTRIBUTION_COMPONENTS="clang;lld;dsymutil;clang-resource-headers")
+            "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_C_COMPILER=$llvm/bin/clang;-DCMAKE_CXX_COMPILER=$llvm/bin/clang++")
         gc="-Wl,--gc-sections -static"
         ;;
     *) fail "no build of clang for $host" ;;
