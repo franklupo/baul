@@ -108,6 +108,12 @@ while IFS= read -r target_name; do
     esac
 done < <(toml_sections "$pkg/targets.toml")
 
+# A file the same in more targets (the headers of mingw-w64 and of macOS, one for each architecture)
+# is kept once: the others are hard links to it, as the names of lld are.
+find "$pkg/targets" -type f -print0 | xargs -0 sha256sum | sort |
+    awk '{ file = substr($0, 67) } $1 == hash { print first "\t" file; next } { hash = $1; first = file }' |
+    while IFS=$'\t' read -r first file; do ln -f "$first" "$file"; done
+
 {
     echo "baul $BAUL_VERSION"
     echo "llvm $LLVM_VERSION${own:+ (built by baul)}"

@@ -30,6 +30,12 @@ cp -rL "$src/$triple/include" "$dest/include" 2>/dev/null || cp -rL "$src/generi
 cp -rL "$src/$triple/lib" "$dest/lib"
 # Only static libraries and import libraries: the DLLs of the toolchain itself stay out.
 find "$dest/lib" -type f ! -name '*.a' ! -name '*.o' -delete
+# C only, with UCRT: libc++, libc++abi and libunwind (cfg/mingw.cfg says --unwindlib=none) stay out, as
+# the C++ headers do, and so do the import libraries of the older CRTs (msvcr*, msvcp*), which a UCRT
+# program must not link, and the IDL sources of the COM headers, for midl, not for clang.
+rm -rf "$dest/include/c++"
+find "$dest/lib" -type f \( -name 'libc++*' -o -name 'libunwind*' -o -name 'libmsvcr[0-9]*' -o -name 'libmsvcp[0-9]*' \) -delete
+find "$dest/include" -type f -name '*.idl' -delete
 
 builtins=$(find "$src/lib/clang" -name "libclang_rt.builtins-$arch.a" | head -n 1)
 [ -n "$builtins" ] || fail "no compiler-rt builtins for $arch in llvm-mingw"
