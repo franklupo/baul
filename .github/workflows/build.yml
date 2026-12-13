@@ -180,9 +180,12 @@ jobs:
       - name: Check libSystem.tbd against Xcode's SDK
         if: matrix.host == 'macos-arm64'
         run: |
+          # Both targets, then the result: the names of each at once.
+          status=0
           for target in macos-arm64 macos-x64; do
-            python3 tests/check-libsystem.py work/test-macos-arm64/baul-*/targets/$target/usr/lib/libSystem.tbd
+            python3 tests/check-libsystem.py work/test-macos-arm64/baul-*/targets/$target/usr/lib/libSystem.tbd || status=1
           done
+          exit $status
 
   release:
     needs: [version, test]
