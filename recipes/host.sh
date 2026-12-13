@@ -114,7 +114,7 @@ done < <(toml_sections "$pkg/targets.toml")
 # config file, sysroot and compiler-rt, then copied under each name.
 if [ -n "$multi" ] && [ -n "$exe" ]; then
     triple=$(target "$host" triple)
-    "$(builder)/bin/clang" --config="$pkg/bin/$triple.cfg" -resource-dir "$pkg/lib/clang/$LLVM_MAJOR" \
+    "$(builder)/bin/clang" --target="$triple" --config="$pkg/bin/$triple.cfg" -resource-dir "$pkg/lib/clang/$LLVM_MAJOR" \
         -Os -municode -s -Wl,--no-insert-timestamp "$ROOT/recipes/launcher.c" -o "$WORK/launcher-$host.exe"
     for tool in "${names[@]}"; do cp "$WORK/launcher-$host.exe" "$pkg/bin/$tool$exe"; done
 fi
