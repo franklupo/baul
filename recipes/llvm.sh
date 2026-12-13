@@ -77,8 +77,11 @@ train() {
     # s390x-unknown-linux-gnu (disabled: SystemZ backend is not built)
     for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf \
         x86_64-w64-windows-gnu arm64-apple-macos wasm32-unknown-wasip1; do
+        # The ELF objects are linked as a shared library: position independent.
+        local pic=
+        case $triple in *linux*) pic=-fPIC ;; esac
         for opt in -O0 -O2; do
-            if "$clang" --no-default-config --target=$triple -c $opt -w -x c "$work/sqlite.i" -o "$work/s.o"; then
+            if "$clang" --no-default-config --target=$triple -c $opt $pic -w -x c "$work/sqlite.i" -o "$work/s.o"; then
                 case $triple in
                     *linux*) "$clang" --no-default-config --target=$triple -fuse-ld=lld -shared -nostdlib \
                         "$work/s.o" -o "$work/s.so" || log "train: no link for $triple" ;;
