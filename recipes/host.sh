@@ -3,11 +3,13 @@
 # Copyright (c) 2026 Corsinvest Srl
 #
 # host.sh HOST: the archive of baul for HOST in out/dist/baul-<version>-<HOST>.tar.xz. It takes clang,
-# lld and clang's own headers from the LLVM release of HOST, then adds what recipes/targets.sh built
-# (out/targets, out/resource, out/licenses) and one config file per target. Nothing is compiled here:
-# a Linux machine packs the archive of every host.
-# With BAUL_OWN_LLVM, the path of an archive of recipes/llvm.sh, clang and lld are that one, the clang
-# baul built (one program, llvm, every tool a link to it), and the archive is baul-<version>-<HOST>-own.
+# lld and dsymutil, the clang baul built (recipes/llvm.sh: one program, llvm, every tool a name of
+# it), and clang's own headers, then adds what recipes/targets.sh built (out/targets, out/resource,
+# out/licenses) and one config file per target. A Linux machine packs the archive of every host: the
+# only thing compiled here is the launcher of llvm.exe for a Windows host (recipes/launcher.c).
+# The clang is own_url of versions.toml, or BAUL_OWN_LLVM, the path of an archive of recipes/llvm.sh.
+# With BAUL_CLANG=official it is the one of the LLVM release, and the archive is
+# baul-<version>-<HOST>-official.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -16,7 +18,11 @@ exe=$(version "host.$host" exe)
 [ -n "$(version "host.$host" url)" ] || fail "no host $host in versions.toml"
 [ -d "$OUT/targets" ] || fail "no targets in $OUT/targets: run recipes/targets.sh first"
 
-own=${BAUL_OWN_LLVM:-}
+case ${BAUL_CLANG:-own} in
+    own) own=${BAUL_OWN_LLVM:-$(fetch "$(version "host.$host" own_url)" "$(version "host.$host" own_sha256)")} ;;
+    official) own= ;;
+    *) fail "BAUL_CLANG is own or official, not $BAUL_CLANG" ;;
+esac
 if [ -n "$own" ]; then
     src=$WORK/host/$host-own
     rm -rf "$src"
@@ -41,7 +47,8 @@ if [ -z "$own" ] && [ ! -x "$src/bin/clang$exe" ]; then
         -T "$WORK/host-$host.list"
 fi
 
-name=baul-$BAUL_VERSION-$host${own:+-own}
+name=baul-$BAUL_VERSION-$host
+[ -n "$own" ] || name=$name-official
 pkg=$OUT/pkg/$name
 rm -rf "$pkg"
 mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"

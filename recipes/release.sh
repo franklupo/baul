@@ -20,7 +20,7 @@ notes=$WORK/notes.md
     echo
     echo "| Input | Version |"
     echo "|---|---|"
-    echo "| LLVM | $LLVM_VERSION |"
+    echo "| LLVM (clang, lld, dsymutil built by baul) | $LLVM_VERSION, $(version host.linux-x64 own_url | sed 's|.*/download/\([^/]*\)/.*|\1|') |"
     echo "| musl | $(version musl version) and the upstream fixes of versions.toml |"
     echo "| llvm-mingw (mingw-w64) | $(version llvm-mingw version) |"
     echo "| macOS headers (apple-oss-distributions) | $(version apple macos) |"

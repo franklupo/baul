@@ -9,31 +9,43 @@ major = "23"
 source_url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/llvm-project-23.1.5.src.tar.xz"
 source_sha256 = "fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e"
 
-# The clang and lld of each host, from the official LLVM release.
+# The clang and lld of each host: url, the official LLVM release (what builds baul, and the clang of
+# BAUL_CLANG=official); own_url, the clang baul built from the same source (recipes/llvm.sh, the
+# release llvm-<version>.<n> of this repository), the clang of baul's archives.
 [host.windows-x64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst"
 sha256 = "b2be33385ddc86e83511417a060de927ae8b09d1f3017cc3cdce5c73cd5029d7"
 exe = ".exe"
+own_url = "https://github.com/franklupo/baul/releases/download/llvm-23.1.5.1/llvm-23.1.5-windows-x64-pgo.tar.xz"
+own_sha256 = "975b297d30681cf4c1eb1303a4964830944f90e6f595919f900458f3c9ddd1cd"
 
 [host.linux-x64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst"
 sha256 = "c3107384835f788768f614db610e87fba7077f125ca950eb02a78bab0a308065"
 exe = ""
+own_url = "https://github.com/franklupo/baul/releases/download/llvm-23.1.5.1/llvm-23.1.5-linux-x64-pgo.tar.xz"
+own_sha256 = "9b1d4b0d6803a4cdb1cec9850bd319ab7d86d761cd1e6161130e95861412ea6a"
 
 [host.windows-arm64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-aarch64-pc-windows-msvc.tar.zst"
 sha256 = "cb523582d9fe00862c5584ce5f7715f963037c11bba95181fa98425f48e06863"
 exe = ".exe"
+own_url = "https://github.com/franklupo/baul/releases/download/llvm-23.1.5.1/llvm-23.1.5-windows-arm64-pgo.tar.xz"
+own_sha256 = "f4f98646b5f0ab02f3b86db5ed99cfc99d401eace7976c0cf2ac4d0fe3746582"
 
 [host.linux-arm64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-ARM64.tar.zst"
 sha256 = "830ceb70edf63849ce66e97bf85310a3bf2bdd04c860a9f2fa4ef1560e290cef"
 exe = ""
+own_url = "https://github.com/franklupo/baul/releases/download/llvm-23.1.5.1/llvm-23.1.5-linux-arm64-pgo.tar.xz"
+own_sha256 = "1b63c51eb8323bf72c003bdc0e2eca73c58d8f806cf36af2b8049de8af462b1d"
 
 [host.macos-arm64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-macOS-ARM64.tar.zst"
 sha256 = "503de30ef90311e0b143623801b19af2250adac6d69faed65ad0051170202e3b"
 exe = ""
+own_url = "https://github.com/franklupo/baul/releases/download/llvm-23.1.5.1/llvm-23.1.5-macos-arm64-pgo.tar.xz"
+own_sha256 = "053dd29b47eeab2692cede005e7500f22655d73801db8ba2d3b033ebede6ab26"
 
 # musl 1.2.6 with the upstream commits that fix its security advisories (CVE-2026-6042 in iconv,
 # CVE-2026-40200 in qsort and two follow ups), as "<commit>:<sha256 of the patch>". Drop them with 1.2.7.

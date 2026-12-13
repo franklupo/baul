@@ -50,7 +50,7 @@ fetch() {
     file=$DOWNLOADS/${3:-$(basename "${url%%\?*}")}
     if [ ! -f "$file" ]; then
         log "download $url"
-        curl -fsSL --retry 3 -o "$file.part" "$url"
+        curl -fsSL --retry 3 --retry-all-errors -o "$file.part" "$url"
         mv "$file.part" "$file"
     fi
     echo "$sha  $file" | sha256sum -c --quiet - >&2 || { rm -f "$file"; fail "hash of $file"; }

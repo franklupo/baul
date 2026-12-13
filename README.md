@@ -19,7 +19,16 @@ Status: prototype, the 9 targets of Maola and 3 hosts.
 | wasi-wasm32 | `wasm32-wasip1` | wasi-libc (from wasi-sdk), no threads |
 
 Hosts: windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64. There is no host archive for
-Intel Macs or 32 bit Windows: LLVM publishes no clang for them. Both are targets.
+Intel Macs or 32 bit Windows: LLVM publishes no clang to build ours with. Both are targets.
+
+## The clang
+
+clang, lld and dsymutil are built by baul from LLVM's release source, with no patch
+(`recipes/llvm.sh`, `.github/workflows/llvm.yml`): one program, `llvm`, with the backends of baul's
+targets only, PGO and ThinLTO. Each tool is a name of it: a symbolic link on Linux and macOS, on
+Windows a small launcher (`recipes/launcher.c`) that runs `llvm.exe <name>`. The builds are
+published as the releases `llvm-<version>.<n>` of this repository and pinned in `versions.toml`.
+Against LLVM's release clang it compiles as fast, in about half the archive.
 <!-- The Windows archives have no linux-s390x: LLVM's clang for Windows has no SystemZ backend. -->
 
 ## Use
@@ -41,7 +50,8 @@ cfg/              the config file of each libc, @NAME@ and @MIN@ filled in per t
 recipes/          one script per component, the target or host as argument
   targets.sh      every target: sysroot (musl.sh, mingw.sh, darwin.sh) and compiler-rt.sh
   darwin-sdk.sh   the macOS headers from Apple's sources, for darwin.sh
-  host.sh HOST    clang and lld of HOST's LLVM release + targets -> out/dist/baul-<v>-<HOST>.tar.xz
+  llvm.sh HOST    clang, lld and dsymutil of baul for HOST (llvm.yml), launcher.c for Windows
+  host.sh HOST    that clang + targets -> out/dist/baul-<v>-<HOST>.tar.xz
   release.sh      publish the release of this build (CI: every green run of main)
 tests/            test.sh HOST ARCHIVE: compile tests/c for every target, run the native one
 ```
