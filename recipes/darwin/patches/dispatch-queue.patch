@@ -1,0 +1,12 @@
+--- a/dispatch/queue.h
++++ b/dispatch/queue.h
+@@ -1790,7 +1790,8 @@
+  *
+  * </code>
+  */
+-API_AVAILABLE(macos(14.4), ios(17.4), xros(1.1))
++/* baul, 2026-12-13: visionos, as the macOS SDK spells it; xros is not an availability platform. */
++API_AVAILABLE(macos(14.4), ios(17.4), visionos(1.1))
+ API_UNAVAILABLE(tvos, watchos, driverkit)
+ DISPATCH_EXPORT
+ int

@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Corsinvest Srl
+#
+# The macOS headers that recipes/darwin-sdk.sh copies as they are, from the Apple projects of
+# versions.toml [apple]: "<project> <file in the project> <folder under usr/include>". A file may be
+# a glob. "flags <project> <unifdef flags>" runs unifdef on the files of the project, as its build does.
+# xnu, Libc, Libinfo, AvailabilityVersions and the mig headers are not here: recipes/darwin-sdk.sh
+# reads their lists from the build files of the project.
+# Each group says where Apple installs it from: a project.pbxproj names its public headers, a script
+# of xcodescripts copies the others. For the projects whose build is not published (libplatform, dyld,
+# cctools, Libm) the list is what the macOS SDK holds of their files.
+
+# libpthread: the public headers of libsystem_pthread, xcodescripts/install-sys-headers.sh and the
+# links of xcodescripts/install-symlinks.sh (copies here).
+flags libpthread -U__PTHREAD_BUILDING_PTHREAD__
+libpthread include/pthread/introspection.h pthread
+libpthread include/pthread/pthread.h pthread
+libpthread include/pthread/pthread_impl.h pthread
+libpthread include/pthread/pthread_spis.h pthread
+libpthread include/pthread/qos.h pthread
+libpthread include/pthread/sched.h pthread
+libpthread include/pthread/spawn.h pthread
+libpthread include/pthread/stack_np.h pthread
+libpthread include/sys/qos.h sys
+libpthread include/sys/_pthread/*.h sys/_pthread
+libpthread include/pthread/pthread.h .
+libpthread include/pthread/pthread_impl.h .
+libpthread include/pthread/pthread_spis.h .
+libpthread include/pthread/sched.h .
+
+# libdispatch: the public headers of the libdispatch target and the public ones of
+# xcodescripts/install-headers.sh.
+flags libdispatch -U__DISPATCH_BUILDING_DISPATCH__ -U__linux__ -DTARGET_OS_WIN32=0 -U__ANDROID__
+libdispatch dispatch/base.h dispatch
+libdispatch dispatch/block.h dispatch
+libdispatch dispatch/data.h dispatch
+libdispatch dispatch/dispatch.h dispatch
+libdispatch dispatch/dispatch_swift_shims.h dispatch
+libdispatch dispatch/group.h dispatch
+libdispatch dispatch/io.h dispatch
+libdispatch dispatch/object.h dispatch
+libdispatch dispatch/once.h dispatch
+libdispatch dispatch/queue.h dispatch
+libdispatch dispatch/semaphore.h dispatch
+libdispatch dispatch/source.h dispatch
+libdispatch dispatch/time.h dispatch
+libdispatch dispatch/workloop.h dispatch
+libdispatch os/clock.h os
+libdispatch os/object.h os
+libdispatch os/workgroup.h os
+libdispatch os/workgroup_base.h os
+libdispatch os/workgroup_interval.h os
+libdispatch os/workgroup_object.h os
+libdispatch os/workgroup_parallel.h os
+
+# libmalloc: the public headers of libsystem_malloc.
+libmalloc include/malloc/_malloc.h malloc
+libmalloc include/malloc/_malloc_type.h malloc
+libmalloc include/malloc/_platform.h malloc
+libmalloc include/malloc/_ptrcheck.h malloc
+libmalloc include/malloc/malloc.h malloc
+
+# libplatform.
+libplatform include/libkern/OSAtomic.h libkern
+libplatform include/libkern/OSAtomicDeprecated.h libkern
+libplatform include/libkern/OSAtomicQueue.h libkern
+libplatform include/libkern/OSCacheControl.h libkern
+libplatform include/libkern/OSSpinLockDeprecated.h libkern
+libplatform include/os/lock.h os
+libplatform include/os/os_sync_wait_on_address.h os
+libplatform include/setjmp.h .
+libplatform include/ucontext.h .
+
+# Libnotify, copyfile, removefile, libclosure, CommonCrypto: the public headers of their library.
+Libnotify notify.h .
+Libnotify notify_keys.h .
+copyfile copyfile.h .
+copyfile xattr_flags.h .
+removefile removefile.h .
+removefile checkint.h .
+libclosure Block.h .
+CommonCrypto include/Common*.h CommonCrypto
+
+# The public headers of Libsyscall (xnu), and libproc.h.
+xnu libsyscall/wrappers/gethostuuid.h .
+xnu libsyscall/wrappers/spawn/spawn.h .
+xnu libsyscall/wrappers/libproc/libproc.h .
+# As in the SDK, from xnu's copy of the headers of other projects.
+xnu EXTERNAL_HEADERS/AssertMacros.h .
+
+# dyld.
+dyld include/dlfcn.h .
+dyld include/mach-o/dyld.h mach-o
+dyld include/mach-o/dyld_images.h mach-o
+dyld include/mach-o/fixup-chains.h mach-o
+dyld include/mach-o/utils.h mach-o
+
+# cctools, libunwind: the Mach-O file format.
+cctools include/mach-o/arch.h mach-o
+cctools include/mach-o/fat.h mach-o
+cctools include/mach-o/getsect.h mach-o
+cctools include/mach-o/ldsyms.h mach-o
+cctools include/mach-o/loader.h mach-o
+cctools include/mach-o/nlist.h mach-o
+cctools include/mach-o/ranlib.h mach-o
+cctools include/mach-o/reloc.h mach-o
+cctools include/mach-o/stab.h mach-o
+cctools include/mach-o/swap.h mach-o
+cctools include/mach-o/arm/reloc.h mach-o/arm
+cctools include/mach-o/arm64/reloc.h mach-o/arm64
+cctools include/mach-o/x86_64/reloc.h mach-o/x86_64
+xnu EXTERNAL_HEADERS/architecture/byte_order.h architecture
+libunwind libunwind/include/mach-o/compact_unwind_encoding.h mach-o
+
+# Libm: its last open release has no arm64 fenv.h; math.h is the x86 one, the same declarations on arm64.
+Libm Source/Intel/math.h .
+Libm Source/complex.h .

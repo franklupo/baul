@@ -1,0 +1,12 @@
+--- a/mach-o/dyld.h
++++ b/mach-o/dyld.h
+@@ -41,6 +41,9 @@
+  #define DYLD_DRIVERKIT_UNAVAILABLE
+ #endif
+ 
++/* baul, 2026-12-13: the macOS SDK defines it here; the open source dyld.h leaves the definition out. */
++#define DYLD_EXCLAVEKIT_UNAVAILABLE
++
+ 
+ /*
+  * The following functions allow you to iterate through all loaded images.  

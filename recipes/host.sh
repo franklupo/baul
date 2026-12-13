@@ -113,7 +113,7 @@ done < <(toml_sections "$pkg/targets.toml")
     echo "llvm $LLVM_VERSION${own:+ (built by baul)}"
     echo "musl $(version musl version)"
     echo "llvm-mingw $(version llvm-mingw version)"
-    echo "macos-minimal-sdk $(version macos-minimal-sdk version)"
+    echo "macos headers $(version apple macos) (apple-oss-distributions)"
     echo "wasi-sdk $(version wasi-sdk version)"
 } > "$pkg/VERSION"
 

@@ -52,12 +52,39 @@ llvm_version = "23.1.7"
 url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64.tar.xz"
 sha256 = "a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b"
 
-# macOS headers from Apple's open source releases (APSL 2.0 and BSD) and the list of libSystem symbols.
+# The libSystem symbols that no header declares (compiler-rt builtins, internals), from the list of
+# macos-minimal-sdk.
 [macos-minimal-sdk]
 version = "f692f37e1f8a665cabcf876fd069ec219b158586"
 url = "https://github.com/tinygo-org/macos-minimal-sdk/archive/f692f37e1f8a665cabcf876fd069ec219b158586.tar.gz"
 sha256 = "0d4a6a531b72be844fc775f46b7175e9d22109fbbf902e0868165f0f67ff5ac5"
-libsystem_version = "1439.141.1"
+
+# Apple's open source releases of macOS 26.5 (the projects of tag macos-265 of
+# github.com/apple-oss-distributions/distribution-macOS; cctools, libunwind and Libm, which it does not
+# hold, at their last tag), from which recipes/darwin-sdk.sh builds the macOS headers:
+# "<tag> <sha256 of the GitHub archive of the tag>". libsystem_version is the current version of the
+# libSystem.tbd of the sysroot, the one of Libsystem in the same release.
+[apple]
+macos = "26.5"
+libsystem_version = "1356"
+xnu = "xnu-12377.121.6 3898466e5f4ba16c6e2ea291987e097792349a0b34dda89191c4b5e8da29118c"
+Libc = "Libc-1752.120.2 b7b6c6d185ef59187c392824ef464a0ebdb6b962d1574abbb93d3aa15e20d826"
+Libinfo = "Libinfo-600 ea37be1f7876e8ca20761ab03f484f1cb0fa1ac15c437bb5615167c88529563b"
+libdispatch = "libdispatch-1542.100.32 b251152f46d2cc16b87be85d32880144b44aadab62eb0712c31b27ca86556718"
+libmalloc = "libmalloc-812.100.31 a2966b7790c9dc7b66af22160070b9f7faa9aceb8eb1f89b36cbeb82811d5fff"
+libplatform = "libplatform-375.120.2 c0962595da8899cf54445698fd71bddc2118edb8ce8e3d6e11a29ef96ad754bc"
+libpthread = "libpthread-539.100.4 c815492b81044b1cf8d53b124a9ac9503697439e96325daac982adad934d7cd4"
+Libnotify = "Libnotify-348.120.4 582a537701c0ce1ab3dfd36042f46eddbcfde89acdbdbc2c5a42a47aefa8045b"
+libclosure = "libclosure-96 03b8da2acde57a757f9cb9a585965eec94e7c7bc0a5ed18223f58b8908701198"
+copyfile = "copyfile-240 c9b2e2bd265557449e9d73185f7493126b6fe34c8b9d2747155bcf680082910c"
+removefile = "removefile-85.100.6 cc9ad802366ef34c37236dc5e14a6affe6e189c31627c0ae2a74afef8089bd97"
+dyld = "dyld-1378 509c8b081153a7b9ff08d6ddf0a681c0ab5190e1e336ef2e9748b801bdb9c59e"
+CommonCrypto = "CommonCrypto-600035 245cd31f412b342fa00210d10d99b151aaa38796a07e3c105f8b770e893022aa"
+AvailabilityVersions = "AvailabilityVersions-157.2 d92a052edb3c817caa4407868f66f1d93727425a353c2200a41481c27310fdc2"
+bootstrap_cmds = "bootstrap_cmds-138 7f86f67c13be04504679170e923c6079e706d57b295f10db752f2f8245f7df8c"
+cctools = "cctools-1035.1.102 1867fa0204c139f8073689b0d0785454b152b367762ff07ec9f316c97da1969b"
+libunwind = "libunwind-201 bbe469bd8778ba5a3e420823b9bf96ae98757a250f198893dee4628e0a432899"
+Libm = "Libm-2026 2a33044df4f8a899b49b4531fc5e91abc6c8e10e14567171e8829b2b15ddf84b"
 
 # wasi-libc (C only) and its compiler-rt builtins, built by wasi-sdk; the licenses of wasi-libc at the
 # commit wasi-sdk built, as "<file>:<sha256>".

@@ -1,0 +1,12 @@
+--- a/complex.h
++++ b/complex.h
+@@ -81,7 +81,8 @@
+ #endif
+ #endif
+ #elif defined(__i386__) || defined( __x86_64__ )
+-#elif defined(__arm__)
++/* baul, 2026-12-13: arm64, as arm (64 bit long double). */
++#elif defined(__arm__) || defined(__arm64__)
+ #define __LIBMLDBL_COMPAT(sym) /* NOTHING */
+ #else
+ #error Unknown Architecture

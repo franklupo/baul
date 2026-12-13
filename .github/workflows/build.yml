@@ -67,6 +67,11 @@ jobs:
         with:
           path: work/downloads
           key: downloads-${{ hashFiles('versions.toml') }}
+      # What recipes/darwin-sdk.sh needs to build the macOS headers from Apple's sources.
+      - name: Install the tools of the macOS headers
+        run: |
+          sudo apt-get update -q -o Acquire::Retries=3
+          sudo apt-get install -yq unifdef bison flex ed
       - name: Build the sysroots and compiler-rt
         run: bash recipes/targets.sh
       - name: Pack
