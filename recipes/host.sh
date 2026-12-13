@@ -51,8 +51,11 @@ mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 # where the release has a copy of 73 MB for each, they are hard links to one file: the archive and
 # the disk hold it once (GNU tar, bsdtar and .NET's TarFile extract hard links).
 # The clang of baul is one program, llvm: clang, clang-<major>, the names of lld and dsymutil are
-# links to it, as above.
-if [ -n "$own" ]; then
+# links to it, as above. On Windows it is clang, lld and dsymutil, as in the LLVM release: there the
+# one program cannot start its cc1 (recipes/llvm.sh).
+multi=
+[ -n "$own" ] && [ -e "$src/bin/llvm$exe" ] && multi=1
+if [ -n "$multi" ]; then
     cp "$src/bin/llvm$exe" "$pkg/bin/llvm$exe"
     for tool in clang "clang-$LLVM_MAJOR" ld.lld ld64.lld lld-link wasm-ld dsymutil; do
         if [ -n "$exe" ]; then
@@ -62,19 +65,24 @@ if [ -n "$own" ]; then
         fi
     done
     [ -n "$exe" ] && rm "$pkg/bin/llvm$exe"
-fi
-[ -n "$own" ] || cp -a "$src/bin/." "$pkg/bin/"
-[ -n "$own" ] || [ -e "$pkg/bin/lld$exe" ] || fail "no lld$exe in the LLVM release of $host"
-[ -n "$own" ] || for tool in ld.lld ld64.lld lld-link wasm-ld; do
-    rm -f "$pkg/bin/$tool$exe"
-    if [ -n "$exe" ]; then
-        ln "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
+else
+    if [ -n "$own" ]; then
+        for tool in clang lld dsymutil; do cp "$src/bin/$tool$exe" "$pkg/bin/"; done
     else
-        ln -s lld "$pkg/bin/$tool"
+        cp -a "$src/bin/." "$pkg/bin/"
     fi
-done
-# On Windows lld.exe itself is called by no one: only its other names stay.
-[ -z "$own" ] && [ -n "$exe" ] && rm "$pkg/bin/lld$exe"
+    [ -e "$pkg/bin/lld$exe" ] || fail "no lld$exe in the LLVM of $host"
+    for tool in ld.lld ld64.lld lld-link wasm-ld; do
+        rm -f "$pkg/bin/$tool$exe"
+        if [ -n "$exe" ]; then
+            ln "$pkg/bin/lld$exe" "$pkg/bin/$tool$exe"
+        else
+            ln -s lld "$pkg/bin/$tool"
+        fi
+    done
+    # On Windows lld.exe itself is called by no one: only its other names stay.
+    [ -z "$exe" ] || rm "$pkg/bin/lld$exe"
+fi
 [ -e "$pkg/bin/clang$exe" ] || fail "no clang$exe in the LLVM release of $host"
 
 cp -a "$src/lib/clang/$LLVM_MAJOR/include" "$pkg/lib/clang/$LLVM_MAJOR/include"
