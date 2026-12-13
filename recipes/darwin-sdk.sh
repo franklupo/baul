@@ -85,7 +85,7 @@ xnu_flags+=(-UMACH_KERNEL_PRIVATE -UBSD_KERNEL_PRIVATE -UIOKIT_KERNEL_PRIVATE -U
 # decomment.c includes Darwin's libc.h, the C library in one header.
 mkdir -p "$tmp/decomment-include"
 printf '#include <%s>\n' stdio.h stdlib.h string.h unistd.h fcntl.h > "$tmp/decomment-include/libc.h"
-cc -O1 -w -I"$tmp/decomment-include" -o "$tmp/decomment" "$xnu/SETUP/decomment/decomment.c"
+cc -std=gnu11 -O1 -w -I"$tmp/decomment-include" -o "$tmp/decomment" "$xnu/SETUP/decomment/decomment.c"
 : > "$tmp/empty.mk"
 
 # xnu_lists DIR ARCH: "<dir> <kind> <install dir> <file>" for DIR and the folders it installs from.
@@ -170,7 +170,8 @@ echo '#include <stdint.h>' > "$mig/include/machine/types.h"
     for name in error global header mig routine server statement string type user utils; do
         files+=("$bootstrap/migcom.tproj/$name.c")
     done
-    cc -O1 -w -D_DEFAULT_SOURCE "-DMIG_VERSION=\"${bootstrap##*/}\"" -include "$here/mig-compat.h" \
+    # gnu11: migcom names variables bool, a keyword of C23, the default of newer compilers.
+    cc -std=gnu11 -O1 -w -D_DEFAULT_SOURCE "-DMIG_VERSION=\"${bootstrap##*/}\"" -include "$here/mig-compat.h" \
         -I. -I"$bootstrap/migcom.tproj" -Iinclude -I"$xnu/osfmk" -o migcom "${files[@]}" parser.c lexxer.c
 )
 llvm=$(builder)
