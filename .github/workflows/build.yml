@@ -3,7 +3,7 @@
 #
 # targets (once) -> host archives (one per host, packed on Linux) -> test on each host's own runner.
 # Started by hand, `compiler` says which clang goes into the archives: official, the LLVM release (as
-# on every push); own, the clang baul built (the artifact llvm-<host>-<mode> of the run `llvm_run` of
+# on every push); own, the clang baul built (the artifact llvm-<host>-<mode> of the runs `llvm_run` of
 # llvm.yml) where there is one, the LLVM release elsewhere; both, an archive of each, -own for the
 # second. Only an official build is released: the clang of baul is an experiment.
 
@@ -29,7 +29,7 @@ on:
         options: ['official', 'own', 'both']
         default: 'official'
       llvm_run:
-        description: For own and both, the id of the run of llvm.yml whose clang to take
+        description: For own and both, the ids of the runs of llvm.yml whose clang to take, separated by spaces (for each host, the last that has it)
         type: string
         default: ''
 
@@ -104,16 +104,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: targets
-      - name: The clang of baul for this host, if the run of llvm.yml has one
+      - name: The clang of baul for this host, if a run of llvm.yml has one
         if: env.COMPILER != 'official'
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          pattern: llvm-${{ matrix.host }}-*
-          path: own
-          merge-multiple: true
-          run-id: ${{ inputs.llvm_run }}
-          github-token: ${{ github.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p own
+          for run in ${{ inputs.llvm_run }}; do
+              rm -rf llvm-download
+              gh run download "$run" -R "$GITHUB_REPOSITORY" -p "llvm-${{ matrix.host }}-*" -D llvm-download || continue
+              mv -f llvm-download/*/llvm-*.tar.xz own/
+          done
       - name: Pack the archive
         run: |
           mkdir -p out

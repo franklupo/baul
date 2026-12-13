@@ -5,7 +5,7 @@
 # trains the profile, then the other hosts with that profile. The clang of linux-x64 is measured
 # against the clang of the LLVM release and xclang's (recipes/bench.sh, the table in the run's
 # summary). Started by hand; build.yml takes the artifacts llvm-<host>-<mode> of a run with its
-# input llvm_run.
+# input llvm_run. hosts and profile_run build again only some hosts, with the profile of an earlier run.
 name: llvm
 
 on:
@@ -16,12 +16,22 @@ on:
         type: choice
         options: ['none', 'thin', 'pgo']
         default: 'pgo'
+      hosts:
+        description: The hosts to build, separated by spaces, or all
+        type: string
+        default: 'all'
+      profile_run:
+        description: For pgo without linux-x64, the id of the run of llvm.yml whose profile to take
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   linux-x64:
+    if: inputs.hosts == 'all' || contains(format(' {0} ', inputs.hosts), ' linux-x64 ')
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -44,21 +54,31 @@ jobs:
           path: out/clang-*.profdata
           retention-days: 30
 
+  # The hosts other than linux-x64 that inputs.hosts names, as the matrix of the job host.
+  hosts:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        run: |
+          all='linux-arm64:ubuntu-24.04-arm windows-x64:ubuntu-latest windows-arm64:ubuntu-latest macos-arm64:macos-latest'
+          wanted=" ${{ inputs.hosts }} "
+          entries=
+          for pair in $all; do
+              host=${pair%%:*}
+              [ "$wanted" = " all " ] || [[ "$wanted" == *" $host "* ]] || continue
+              entries="$entries${entries:+,}{\"host\":\"$host\",\"runner\":\"${pair#*:}\"}"
+          done
+          echo "matrix={\"include\":[$entries]}" >> "$GITHUB_OUTPUT"
+
   host:
-    needs: linux-x64
+    needs: [linux-x64, hosts]
+    if: always() && needs.hosts.outputs.matrix != '{"include":[]}' && (needs.linux-x64.result == 'success' || (needs.linux-x64.result == 'skipped' && (inputs.mode != 'pgo' || inputs.profile_run != '')))
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - host: linux-arm64
-            runner: ubuntu-24.04-arm
-          - host: windows-x64
-            runner: ubuntu-latest
-          - host: windows-arm64
-            runner: ubuntu-latest
-          - host: macos-arm64
-            runner: macos-latest
+      matrix: ${{ fromJSON(needs.hosts.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +99,8 @@ jobs:
         with:
           name: clang-profile
           path: profile
+          run-id: ${{ inputs.profile_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Build
         run: |
           [ "${{ inputs.mode }}" != pgo ] || export BAUL_PROFILE=$(ls "$PWD"/profile/clang-*.profdata)
