@@ -63,6 +63,8 @@ for target in $targets; do
     for source in "$ROOT"/tests/c/*.c; do
         test=$(basename "$source" .c)
         case $skip in *" $test "*) echo "skip         $target $test" && continue ;; esac
+        # <libc>-<name>.c is a test of the targets of that libc only.
+        case $test in *-*) [ "${test%%-*}" = "$(toml_get "$toolchain/targets.toml" "$target" libc)" ] || continue ;; esac
         out=$work/bin/$target-$test$ext
         flags=
         [ "$test" = thread ] && flags=-pthread
