@@ -46,8 +46,10 @@ case $host in
         cc=$llvm/bin/clang cxx=$llvm/bin/clang++ ar=$llvm/bin/llvm-ar ranlib=$llvm/bin/llvm-ranlib
         SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
         export SDKROOT
+        # LLVM makes its static libraries on Apple with libtool, and Xcode's cannot read the bitcode of
+        # ThinLTO from a newer clang: the archives would have no symbol table for it.
         host_flags=(-DCMAKE_OSX_SYSROOT="$SDKROOT" -DCMAKE_OSX_ARCHITECTURES=arm64
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_LIBTOOL="$llvm/bin/llvm-libtool-darwin")
         gc=-Wl,-dead_strip
         ;;
     windows-x64 | windows-arm64)
@@ -171,8 +173,9 @@ case $mode in
             train "$WORK/llvm-instrumented/bin/clang" "$profile"
             log "trained in $(( (SECONDS - start) / 60 )) min"
         fi
-        # The profile is counted on Linux x64: what other hosts compile differently has no count.
-        flags="$flags -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
+        # The profile is counted on Linux x64: what other hosts compile differently has no count, or
+        # a count that does not match (backend-plugin, a warning for each such function).
+        flags="$flags -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin"
         configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin -DLLVM_PROFDATA_FILE="$profile" \
             -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$gc"
         ;;
