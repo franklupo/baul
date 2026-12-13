@@ -33,5 +33,12 @@ notes=$WORK/notes.md
     echo '```'
 } > "$notes"
 
-gh release create "$tag" "$dist"/baul-"$tag"-* --title "baul $tag" --notes-file "$notes" \
-    --target "${GITHUB_SHA:?}"
+# A rerun after a failure that left the release half made (GitHub answered 403 to run 49139628266, yet
+# the release was there) completes it: the files again, replacing those already uploaded.
+if gh release view "$tag" > /dev/null 2>&1; then
+    gh release upload "$tag" "$dist"/baul-"$tag"-* --clobber
+    gh release edit "$tag" --title "baul $tag" --notes-file "$notes" --draft=false
+else
+    gh release create "$tag" "$dist"/baul-"$tag"-* --title "baul $tag" --notes-file "$notes" \
+        --target "${GITHUB_SHA:?}"
+fi
