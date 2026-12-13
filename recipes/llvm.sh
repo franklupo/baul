@@ -2,25 +2,81 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Corsinvest Srl
 #
-# llvm.sh: clang, lld and dsymutil built from the pinned LLVM source for the Linux x64 host, in
-# out/llvm, and archived as out/llvm-<version>-linux-x64-<mode>.tar.xz. The experiment of a clang of
+# llvm.sh [HOST]: clang, lld and dsymutil built from the pinned LLVM source for HOST (default
+# linux-x64), in out/llvm, and archived as out/llvm-<version>-<HOST>-<mode>.tar.xz. The clang of
 # baul's own: only options of the build, never a patch to LLVM. One program, llvm, holds every tool
-# (LLVM_TOOL_LLVM_DRIVER_BUILD), with the backends of baul's targets only. BAUL_LLVM is the mode:
+# (LLVM_TOOL_LLVM_DRIVER_BUILD), with the backends of baul's targets only. Where it runs:
+#   linux-x64, linux-arm64  on a Linux of that machine, built by the clang of its LLVM release;
+#   macos-arm64             on a Mac with Xcode's SDK, built by the clang of its LLVM release, linked
+#                           by ld64.lld (Apple's ld cannot read the bitcode of ThinLTO);
+#   windows-x64, -arm64     on Linux x64, built by llvm-mingw's clang: no MSVC, libc++ linked
+#                           statically, so llvm.exe needs only the Windows UCRT.
+# BAUL_LLVM is the mode:
 #   none  a plain build (the default);
 #   thin  with ThinLTO;
 #   pgo   with ThinLTO and the profile of a training run, as LLVM builds its releases
 #         (clang/cmake/caches/Release.cmake): an instrumented clang compiles SQLite's amalgamation
 #         for every backend, at -O0 and -O2, and links it, and what it counted builds the last one.
+#         The training runs on linux-x64 only, and leaves the profile in
+#         out/clang-<version>.profdata; every other host takes it from BAUL_PROFILE.
 
 source "$(dirname "$0")/lib.sh"
 
+host=${1:-linux-x64}
 mode=${BAUL_LLVM:-none}
 case $mode in
     none | thin | pgo) ;;
     *) fail "BAUL_LLVM is none, thin or pgo, not $mode" ;;
 esac
+profile=${BAUL_PROFILE:-}
+[ "$mode" != pgo ] || [ "$host" = linux-x64 ] || [ -f "$profile" ] ||
+    fail "pgo for $host needs BAUL_PROFILE, the profile of a pgo build for linux-x64"
 
-llvm=$(builder)
+# The compilers of the build, and what each host adds to it: gc is how the linker drops the sections
+# nothing uses.
+host_flags=()
+case $host in
+    linux-x64 | linux-arm64)
+        llvm=$(builder "$host")
+        cc=$llvm/bin/clang cxx=$llvm/bin/clang++ ar=$llvm/bin/llvm-ar ranlib=$llvm/bin/llvm-ranlib
+        gc=-Wl,--gc-sections
+        ;;
+    macos-arm64)
+        llvm=$(builder "$host")
+        cc=$llvm/bin/clang cxx=$llvm/bin/clang++ ar=$llvm/bin/llvm-ar ranlib=$llvm/bin/llvm-ranlib
+        SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+        export SDKROOT
+        host_flags=(-DCMAKE_OSX_SYSROOT="$SDKROOT" -DCMAKE_OSX_ARCHITECTURES=arm64
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
+        gc=-Wl,-dead_strip
+        ;;
+    windows-x64 | windows-arm64)
+        llvm=$(builder)
+        mingw=$WORK/llvm-mingw-$(version llvm-mingw version)
+        if [ ! -x "$mingw/bin/clang" ]; then
+            log "unpack llvm-mingw"
+            rm -rf "$mingw"
+            extract "$(fetch "$(version llvm-mingw url)" "$(version llvm-mingw sha256)")" "$mingw"
+        fi
+        case $host in
+            windows-x64) arch=x86_64 processor=AMD64 ;;
+            windows-arm64) arch=aarch64 processor=ARM64 ;;
+        esac
+        cc=$mingw/bin/$arch-w64-mingw32-clang cxx=$mingw/bin/$arch-w64-mingw32-clang++
+        ar=$mingw/bin/llvm-ar ranlib=$mingw/bin/llvm-ranlib
+        # The tools the build runs (llvm-tblgen, clang-tblgen) are built for Linux by the builder clang.
+        # The default target is the one of the LLVM release for Windows.
+        host_flags=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=$processor
+            -DCMAKE_RC_COMPILER="$mingw/bin/$arch-w64-mingw32-windres"
+            -DCMAKE_STRIP="$mingw/bin/llvm-strip"
+            -DLLVM_HOST_TRIPLE=$arch-w64-windows-gnu
+            -DLLVM_DEFAULT_TARGET_TRIPLE=$arch-pc-windows-msvc
+            "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_C_COMPILER=$llvm/bin/clang;-DCMAKE_CXX_COMPILER=$llvm/bin/clang++")
+        gc="-Wl,--gc-sections -static"
+        ;;
+    *) fail "no build of clang for $host" ;;
+esac
+
 src=$WORK/src/llvm-full-$LLVM_VERSION
 if [ ! -f "$src/llvm/CMakeLists.txt" ]; then
     log "unpack the LLVM source"
@@ -44,8 +100,7 @@ configure() {
     cmake -G Ninja -S "$src/llvm" -B "$build" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX="$install" \
-        -DCMAKE_C_COMPILER="$llvm/bin/clang" -DCMAKE_CXX_COMPILER="$llvm/bin/clang++" \
-        -DCMAKE_AR="$llvm/bin/llvm-ar" -DCMAKE_RANLIB="$llvm/bin/llvm-ranlib" \
+        -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" -DCMAKE_AR="$ar" -DCMAKE_RANLIB="$ranlib" \
         -DLLVM_USE_LINKER=lld \
         -DLLVM_ENABLE_PROJECTS="clang;lld" \
         -DLLVM_TARGETS_TO_BUILD="X86;AArch64;ARM;WebAssembly" \
@@ -59,7 +114,7 @@ configure() {
         -DCLANG_PLUGIN_SUPPORT=OFF -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_OBJC_REWRITER=OFF \
         -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_LIBEDIT=OFF \
         -DLLVM_ENABLE_LIBPFM=OFF -DLLVM_ENABLE_BINDINGS=OFF \
-        "$@"
+        "${host_flags[@]}" "$@"
 }
 
 # train CLANG PROFILE: runs the instrumented clang at CLANG on SQLite's amalgamation and merges what
@@ -99,33 +154,34 @@ train() {
 }
 
 start=$SECONDS
-gc_flags=(
-    -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections"
-    -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections"
-    -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections"
-)
+flags="-ffunction-sections -fdata-sections"
 case $mode in
-    none) configure "$WORK/build/llvm" "$OUT/llvm" "${gc_flags[@]}" ;;
-    thin) configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin "${gc_flags[@]}" ;;
+    none) configure "$WORK/build/llvm" "$OUT/llvm" \
+        -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$gc" ;;
+    thin) configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin \
+        -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$gc" ;;
     pgo)
-        # The profile runtime the instrumented clang links: the builder leaves the .a files of its lib out.
-        extract "$(llvm_archive linux-x64)" "$llvm" "lib/clang/$LLVM_MAJOR/lib/*/libclang_rt.profile*"
-        configure "$WORK/build/llvm-instrumented" "$WORK/llvm-instrumented" -DLLVM_BUILD_INSTRUMENTED=IR
-        ninja -C "$WORK/build/llvm-instrumented" install-distribution
-        log "instrumented in $(( (SECONDS - start) / 60 )) min"
-        train "$WORK/llvm-instrumented/bin/clang" "$WORK/clang.profdata"
-        log "trained in $(( (SECONDS - start) / 60 )) min"
-        pgo_warn="-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
-        configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin \
-            -DLLVM_PROFDATA_FILE="$WORK/clang.profdata" \
-            -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections $pgo_warn" \
-            -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections $pgo_warn" \
-            -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections"
+        if [ -z "$profile" ]; then
+            # The profile runtime the instrumented clang links: the builder leaves the .a files of its lib out.
+            extract "$(llvm_archive linux-x64)" "$llvm" "lib/clang/$LLVM_MAJOR/lib/*/libclang_rt.profile*"
+            configure "$WORK/build/llvm-instrumented" "$WORK/llvm-instrumented" -DLLVM_BUILD_INSTRUMENTED=IR
+            ninja -C "$WORK/build/llvm-instrumented" install-distribution
+            log "instrumented in $(( (SECONDS - start) / 60 )) min"
+            profile=$OUT/clang-$LLVM_VERSION.profdata
+            train "$WORK/llvm-instrumented/bin/clang" "$profile"
+            log "trained in $(( (SECONDS - start) / 60 )) min"
+        fi
+        # The profile is counted on Linux x64: what other hosts compile differently has no count.
+        flags="$flags -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
+        configure "$WORK/build/llvm" "$OUT/llvm" -DLLVM_ENABLE_LTO=Thin -DLLVM_PROFDATA_FILE="$profile" \
+            -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" -DCMAKE_EXE_LINKER_FLAGS="$gc"
         ;;
 esac
 ninja -C "$WORK/build/llvm" install-distribution-stripped
+# Stripping changes the program after ld64.lld signed it, and macOS on arm64 runs only signed ones.
+[ "$host" != macos-arm64 ] || codesign --force --sign - "$OUT/llvm/bin/llvm"
 log "built in $(( (SECONDS - start) / 60 )) min"
 
-archive=$OUT/llvm-$LLVM_VERSION-linux-x64-$mode.tar.xz
+archive=$OUT/llvm-$LLVM_VERSION-$host-$mode.tar.xz
 tar -C "$OUT" -cf - llvm | xz -T0 -9 > "$archive"
 log "$archive: $(du -h "$archive" | cut -f1)"

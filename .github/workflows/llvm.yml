@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Corsinvest Srl
 #
-# The experiment of a clang of baul's own: built from the pinned LLVM source for the Linux x64 host
-# (recipes/llvm.sh), then measured against the clang of the LLVM release and xclang's
-# (recipes/bench.sh, the table in the run's summary). Started by hand; nothing of it is released.
+# The clang of baul's own (recipes/llvm.sh), for every host: linux-x64 first, which with pgo also
+# trains the profile, then the other hosts with that profile. The clang of linux-x64 is measured
+# against the clang of the LLVM release and xclang's (recipes/bench.sh, the table in the run's
+# summary). Started by hand; build.yml takes the artifacts llvm-<host>-<mode> of a run with its
+# input llvm_run.
 name: llvm
 
 on:
@@ -19,7 +21,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  linux-x64:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -27,12 +29,62 @@ jobs:
       - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -yq ninja-build
       - name: Build
-        run: BAUL_LLVM=${{ inputs.mode }} bash recipes/llvm.sh
+        run: BAUL_LLVM=${{ inputs.mode }} bash recipes/llvm.sh linux-x64
       - name: Measure
         run: bash recipes/bench.sh
       - uses: actions/upload-artifact@v4
         with:
           name: llvm-linux-x64-${{ inputs.mode }}
           path: out/llvm-*.tar.xz
-          # build.yml takes it from here for its archives with the clang of baul.
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'pgo'
+        with:
+          name: clang-profile
+          path: out/clang-*.profdata
+          retention-days: 30
+
+  host:
+    needs: linux-x64
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: linux-arm64
+            runner: ubuntu-24.04-arm
+          - host: windows-x64
+            runner: ubuntu-latest
+          - host: windows-arm64
+            runner: ubuntu-latest
+          - host: macos-arm64
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq ninja-build
+      # The recipes are written for GNU bash 5, tar and coreutils.
+      - name: Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash coreutils gnu-tar ninja xz zstd
+          prefix=$(brew --prefix)
+          echo "$prefix/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$prefix/opt/gnu-tar/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        if: inputs.mode == 'pgo'
+        with:
+          name: clang-profile
+          path: profile
+      - name: Build
+        run: |
+          [ "${{ inputs.mode }}" != pgo ] || export BAUL_PROFILE=$(ls "$PWD"/profile/clang-*.profdata)
+          BAUL_LLVM=${{ inputs.mode }} bash recipes/llvm.sh ${{ matrix.host }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llvm-${{ matrix.host }}-${{ inputs.mode }}
+          path: out/llvm-*.tar.xz
           retention-days: 30

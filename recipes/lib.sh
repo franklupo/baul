@@ -78,15 +78,18 @@ extract() {
     tar "${flags[@]}"
 }
 
-# builder: the folder of the Linux x64 LLVM that builds the targets (clang, lld, llvm-ar, llvm-ranlib).
+# builder [HOST]: the folder of the LLVM release of HOST (default linux-x64, the one that builds the
+# targets): clang, lld, llvm-ar, llvm-ranlib, llvm-profdata. Its libc++ headers are left out: on macOS
+# clang then takes those of the SDK, which match the system's libc++.
 builder() {
-    local dir=$WORK/builder
+    local host=${1:-linux-x64} dir=$WORK/builder
+    [ "$host" = linux-x64 ] || dir=$WORK/builder-$host
     if [ ! -x "$dir/bin/clang" ]; then
-        log "unpack the builder LLVM"
+        log "unpack the builder LLVM of $host"
         rm -rf "$dir"
-        extract "$(llvm_archive linux-x64)" "$dir" \
+        extract "$(llvm_archive "$host")" "$dir" \
             --exclude='*/include/llvm*' --exclude='*/include/clang*' --exclude='*/include/mlir*' \
-            --exclude='*/lib/*.a' --exclude='*/share/*' --exclude='*/libexec/*'
+            --exclude='*/include/c++*' --exclude='*/lib/*.a' --exclude='*/share/*' --exclude='*/libexec/*'
     fi
     echo "$dir"
 }
