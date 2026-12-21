@@ -67,7 +67,11 @@ for target in $targets; do
         case $test in *-*) [ "${test%%-*}" = "$(toml_get "$toolchain/targets.toml" "$target" libc)" ] || continue ;; esac
         out=$work/bin/$target-$test$ext
         flags=
-        [ "$test" = thread ] && flags=-pthread
+        # mingw links winpthreads by itself (cfg/mingw.cfg): its thread test has no -pthread, to show it.
+        case $test:$triple in
+            thread:*mingw*) ;;
+            thread:*) flags=-pthread ;;
+        esac
         start=$(date +%s)
         if ! "$clang" --target="$triple" -O2 $flags "$source" -o "$out"; then
             echo "FAIL compile $target $test"
