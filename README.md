@@ -23,7 +23,7 @@ Intel Macs or 32 bit Windows: LLVM publishes no clang to build ours with. Both a
 
 ## The clang
 
-clang, lld and dsymutil are built by baul from LLVM's release source, with no patch
+clang, lld, dsymutil, llvm-ar and llvm-rc are built by baul from LLVM's release source, with no patch
 (`recipes/llvm.sh`, `.github/workflows/llvm.yml`): one program, `llvm`, with the backends of baul's
 targets only, PGO and ThinLTO. Each tool is a name of it: a symbolic link on Linux and macOS, on
 Windows a small launcher (`recipes/launcher.c`) that runs `llvm.exe <name>`. The builds are
@@ -39,7 +39,25 @@ baul-<version>-linux-x64/bin/clang --target=x86_64-w64-mingw32 hello.c -o hello.
 ```
 
 Each target has a config file next to clang (`bin/<triple>.cfg`) that clang reads by itself: it
-gives the sysroot, lld and compiler-rt.
+gives the sysroot, lld and compiler-rt. On the Windows targets it links winpthreads too, as `zig cc`
+does: a program with threads needs no `-lpthread`.
+
+A static library is made by `ar` (llvm-ar, also as `llvm-ar`, `ranlib` and `llvm-ranlib`):
+
+```sh
+bin/clang --target=x86_64-unknown-linux-musl -c a.c b.c
+bin/ar rcs libab.a a.o b.o
+```
+
+A Windows resource (.rc) becomes a .res with `llvm-windres`, which preprocesses it with the clang and
+sysroot of the target (`<windows.h>` included), or with `llvm-rc`, the same tool with the options of
+`rc.exe` (`/fo`, `/I`), whose preprocessor has no sysroot: a .rc that includes `<windows.h>` needs
+`llvm-windres` or a `/I`. lld takes the .res as an input of the link, with no other step:
+
+```sh
+bin/llvm-windres --target=x86_64-w64-mingw32 app.rc -o app.res
+bin/clang --target=x86_64-w64-mingw32 main.c app.res -o app.exe
+```
 
 ## Layout
 
@@ -50,7 +68,7 @@ cfg/              the config file of each libc, @NAME@ and @MIN@ filled in per t
 recipes/          one script per component, the target or host as argument
   targets.sh      every target: sysroot (musl.sh, mingw.sh, darwin.sh) and compiler-rt.sh
   darwin-sdk.sh   the macOS headers from Apple's sources, for darwin.sh
-  llvm.sh HOST    clang, lld and dsymutil of baul for HOST (llvm.yml), launcher.c for Windows
+  llvm.sh HOST    the clang of baul and its tools for HOST (llvm.yml), launcher.c for Windows
   host.sh HOST    that clang + targets -> out/dist/baul-<v>-<HOST>.tar.xz
   release.sh      publish the release of this build (CI: every green run of main)
 tests/            test.sh HOST ARCHIVE: compile tests/c for every target, run the native one

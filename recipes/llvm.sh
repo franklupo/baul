@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Corsinvest Srl
 #
-# llvm.sh [HOST]: clang, lld and dsymutil built from the pinned LLVM source for HOST (default
-# linux-x64), in out/llvm, and archived as out/llvm-<version>-<HOST>-<mode>.tar.xz. The clang of
-# baul's own: only options of the build, never a patch to LLVM. One program, llvm, holds every tool
-# (LLVM_TOOL_LLVM_DRIVER_BUILD), with the backends of baul's targets only. Where it runs:
+# llvm.sh [HOST]: clang, lld, dsymutil, llvm-ar and llvm-rc built from the pinned LLVM source for HOST
+# (default linux-x64), in out/llvm, and archived as out/llvm-<version>-<HOST>-<mode>.tar.xz. The
+# clang of baul's own: only options of the build, never a patch to LLVM. One program, llvm, holds
+# every tool (LLVM_TOOL_LLVM_DRIVER_BUILD), with the backends of baul's targets only. Where it runs:
 #   linux-x64, linux-arm64  on a Linux of that machine, built by the clang of its LLVM release;
 #   macos-arm64             on a Mac with Xcode's SDK, built by the clang of its LLVM release, linked
 #                           by ld64.lld (Apple's ld cannot read the bitcode of ThinLTO);
@@ -95,7 +95,7 @@ if [ ! -f "$src/llvm/CMakeLists.txt" ]; then
         --exclude="$top/llvm/unittests" --exclude="$top/clang/unittests" --exclude="$top/lld/unittests"
 fi
 
-# configure BUILD INSTALL [OPTION...]: the CMake of clang, lld and dsymutil in BUILD, to install in INSTALL.
+# configure BUILD INSTALL [OPTION...]: the CMake of clang, lld, dsymutil, llvm-ar and llvm-rc in BUILD, to install in INSTALL.
 configure() {
     local build=$1 install=$2
     shift 2
@@ -110,7 +110,7 @@ configure() {
         -DLLVM_ENABLE_ASSERTIONS=OFF \
         -DLLVM_APPEND_VC_REV=OFF \
         -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON \
-        -DLLVM_DISTRIBUTION_COMPONENTS="llvm-driver;clang;lld;dsymutil;clang-resource-headers" \
+        -DLLVM_DISTRIBUTION_COMPONENTS="llvm-driver;clang;lld;dsymutil;llvm-ar;llvm-rc;clang-resource-headers" \
         -DLLVM_PARALLEL_LINK_JOBS=1 \
         -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_DOCS=OFF \
         -DCLANG_INCLUDE_TESTS=OFF -DCLANG_INCLUDE_DOCS=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \

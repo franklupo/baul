@@ -11,7 +11,9 @@ source_sha256 = "fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6
 
 # The clang and lld of each host: url, the official LLVM release (what builds baul, and the clang of
 # BAUL_CLANG=official); own_url, the clang baul built from the same source (recipes/llvm.sh, the
-# release llvm-<version>.<n> of this repository), the clang of baul's archives.
+# release llvm-<version>.<n> of this repository), the clang of baul's archives. llvm-23.1.5.1 has no
+# llvm-ar and no llvm-rc (recipes/llvm.sh builds them since): its archives have no ar and no rc until a
+# new run of llvm.yml is published and pinned here.
 [host.windows-x64]
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst"
 sha256 = "b2be33385ddc86e83511417a060de927ae8b09d1f3017cc3cdce5c73cd5029d7"

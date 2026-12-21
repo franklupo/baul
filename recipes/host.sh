@@ -3,10 +3,11 @@
 # Copyright (c) 2026 Corsinvest Srl
 #
 # host.sh HOST: the archive of baul for HOST in out/dist/baul-<version>-<HOST>.tar.xz. It takes clang,
-# lld and dsymutil, the clang baul built (recipes/llvm.sh: one program, llvm, every tool a name of
-# it), and clang's own headers, then adds what recipes/targets.sh built (out/targets, out/resource,
-# out/licenses) and one config file per target. A Linux machine packs the archive of every host: the
-# only thing compiled here is the launcher of llvm.exe for a Windows host (recipes/launcher.c).
+# lld, dsymutil, llvm-ar and llvm-rc, the clang baul built (recipes/llvm.sh: one program, llvm, every
+# tool a name of it), and clang's own headers, then adds what recipes/targets.sh built (out/targets,
+# out/resource, out/licenses) and one config file per target. A Linux machine packs the archive of
+# every host: the only thing compiled here is the launcher of llvm.exe for a Windows host
+# (recipes/launcher.c).
 # The clang is own_url of versions.toml, or BAUL_OWN_LLVM, the path of an archive of recipes/llvm.sh.
 # With BAUL_CLANG=official it is the one of the LLVM release, and the archive is
 # baul-<version>-<HOST>-official.
@@ -40,7 +41,7 @@ if [ -z "$own" ] && [ ! -x "$src/bin/clang$exe" ]; then
     # Each release names its files its own way (clang-23 next to clang on Linux and macOS only): list
     # the archive, keep what is there.
     tar -t --use-compress-program="zstd -d --long=31" -f "$archive" \
-        | grep -E "^[^/]+/(bin/(clang|clang-[0-9]+|lld|ld\.lld|ld64\.lld|lld-link|wasm-ld)($exe)?|lib/clang/$LLVM_MAJOR/include/.*[^/]|LICENSE\.TXT)$" \
+        | grep -E "^[^/]+/(bin/(clang|clang-[0-9]+|lld|ld\.lld|ld64\.lld|lld-link|wasm-ld|llvm-ar|llvm-rc)($exe)?|lib/clang/$LLVM_MAJOR/include/.*[^/]|LICENSE\.TXT)$" \
         > "$WORK/host-$host.list"
     mkdir -p "$src"
     tar -x --use-compress-program="zstd -d --long=31" -f "$archive" -C "$src" --strip-components=1 \
@@ -60,15 +61,22 @@ mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 # The clang of baul is one program, llvm: clang, clang-<major>, the names of lld and dsymutil are
 # symbolic links to it on Linux and macOS, and on Windows copies of recipes/launcher.c, which runs
 # llvm.exe (made below, once the sysroots are in the package).
+# llvm-ar packs .o files into a static library, also as ar, ranlib and llvm-ranlib; llvm-rc compiles a
+# Windows .rc into a .res, also as llvm-windres. Their names are made only where the clang has the
+# tool (bin/llvm-ar, bin/llvm-rc): the clang of llvm-23.1.5.1 has neither.
 multi=
 [ -n "$own" ] && [ -e "$src/bin/llvm$exe" ] && multi=1
 names=(clang "clang-$LLVM_MAJOR" ld.lld ld64.lld lld-link wasm-ld dsymutil)
+aliases=(ar:llvm-ar ranlib:llvm-ar llvm-ranlib:llvm-ar llvm-windres:llvm-rc)
+for tool in llvm-ar llvm-rc; do [ ! -e "$src/bin/$tool$exe" ] || names+=("$tool"); done
+for pair in "${aliases[@]}"; do [ ! -e "$src/bin/${pair#*:}$exe" ] || names+=("${pair%%:*}"); done
 if [ -n "$multi" ]; then
     cp "$src/bin/llvm$exe" "$pkg/bin/llvm$exe"
     [ -n "$exe" ] || for tool in "${names[@]}"; do ln -s llvm "$pkg/bin/$tool"; done
 else
     if [ -n "$own" ]; then
         for tool in clang lld dsymutil; do cp "$src/bin/$tool$exe" "$pkg/bin/"; done
+        for tool in llvm-ar llvm-rc; do [ ! -e "$src/bin/$tool$exe" ] || cp "$src/bin/$tool$exe" "$pkg/bin/"; done
     else
         cp -a "$src/bin/." "$pkg/bin/"
     fi
@@ -83,6 +91,17 @@ else
     done
     # On Windows lld.exe itself is called by no one: only its other names stay.
     [ -z "$exe" ] || rm "$pkg/bin/lld$exe"
+    # The other names of llvm-ar and llvm-rc, as those of lld.
+    for pair in "${aliases[@]}"; do
+        tool=${pair%%:*} to=${pair#*:}
+        [ -e "$pkg/bin/$to$exe" ] || continue
+        rm -f "$pkg/bin/$tool$exe"
+        if [ -n "$exe" ]; then
+            ln "$pkg/bin/$to$exe" "$pkg/bin/$tool$exe"
+        else
+            ln -s "$to" "$pkg/bin/$tool"
+        fi
+    done
 fi
 [ -e "$pkg/bin/clang$exe" ] || [ -n "$multi" ] || fail "no clang$exe in the LLVM release of $host"
 
