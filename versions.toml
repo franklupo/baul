@@ -102,14 +102,14 @@ Libm = "Libm-2026 2a33044df4f8a899b49b4531fc5e91abc6c8e10e14567171e8829b2b15ddf8
 # wasi-libc (C only) and its compiler-rt builtins, built by wasi-sdk; the licenses of wasi-libc at the
 # commit wasi-sdk built, as "<file>:<sha256>".
 [wasi-sdk]
-version = "34.0"
+version = "35.0"
 # The LLVM it was built with, so its compiler-rt builtins: the VERSION file of the sysroot, checked by recipes/wasi.sh.
-llvm_version = "23.1.0"
-sysroot_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sysroot-34.0.tar.gz"
-sysroot_sha256 = "9d813544eeebe38b7b8f2244ed591de46b6db812c6dd1a257ff9f0d2a905a2be"
-builtins_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/libclang_rt-34.0.tar.gz"
-builtins_sha256 = "eee3e634dcf71aa22b1333391623cf5c9965a637dc428a27b1a858c026c587f1"
-license_url = "https://raw.githubusercontent.com/WebAssembly/wasi-libc/2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13/"
+llvm_version = "23.1.6"
+sysroot_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sysroot-35.0%2Bm.tar.gz"
+sysroot_sha256 = "44eae14c5093874a6f1166107a78ee07422dfd054ba9be3d13763852eab2b3e5"
+builtins_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/libclang_rt-35.0%2Bm.tar.gz"
+builtins_sha256 = "3c0d73943ef0404621f9ed15fde5d954f3b984c594bf8e8ba30c15633501fd85"
+license_url = "https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/"
 licenses = "LICENSE:2711a8b5a5cdfef0e639f96c1aca12ae23d7d64a02d0507f1bdf14d2b27bbc3a LICENSE-APACHE:a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2 LICENSE-APACHE-LLVM:268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5 LICENSE-MIT:23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
 
 # Only for the measure of a clang built by baul (recipes/bench.sh, .github/workflows/llvm.yml): a large C

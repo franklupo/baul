@@ -31,6 +31,10 @@ built_with=$(sed -n 's/^llvm-version: *//p' "$src/VERSION")
 dest=$OUT/targets/$name
 rm -rf "$dest"
 mkdir -p "$dest/include" "$dest/lib"
+# Since wasi-sdk 35 the headers that every target shares are in include/, and include/<triple>, which
+# clang reads first, holds only those of the target: both are copied, without the C++ headers and the
+# folders of the other targets.
+find "$src/include" -mindepth 1 -maxdepth 1 ! -name 'c++' ! -name 'wasm32-*' -exec cp -rL {} "$dest/include/" \;
 cp -rL "$src/include/$triple" "$dest/include/$triple"
 cp -rL "$src/lib/$triple" "$dest/lib/$triple"
 # C only: libc++ and libc++abi stay out, as the C++ headers (include/c++) do.
