@@ -63,7 +63,7 @@ mkdir -p "$pkg/bin" "$pkg/lib/clang/$LLVM_MAJOR/lib"
 # llvm.exe (made below, once the sysroots are in the package).
 # llvm-ar packs .o files into a static library, also as ar, ranlib and llvm-ranlib; llvm-rc compiles a
 # Windows .rc into a .res, also as llvm-windres. Their names are made only where the clang has the
-# tool (bin/llvm-ar, bin/llvm-rc): the clang of llvm-23.1.5.1 has neither.
+# tool (bin/llvm-ar, bin/llvm-rc): llvm-23.1.5.1 has neither, llvm-23.1.5.2 has both.
 multi=
 [ -n "$own" ] && [ -e "$src/bin/llvm$exe" ] && multi=1
 names=(clang "clang-$LLVM_MAJOR" ld.lld ld64.lld lld-link wasm-ld dsymutil)
