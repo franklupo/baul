@@ -41,7 +41,14 @@ LLVM_MAJOR=$(version llvm major)
 BAUL_VERSION=${BAUL_VERSION:-dev}
 
 log() { printf '== %s\n' "$*" >&2; }
-fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+# fail MESSAGE: stops the recipe. In a command substitution, as in extract "$(fetch ...)", exit ends only
+# the subshell, and the command would go on with an empty value: the signal stops the recipe itself.
+trap 'exit 1' USR1
+fail() {
+    printf 'error: %s\n' "$*" >&2
+    [ "$BASHPID" = "$$" ] || kill -s USR1 "$$"
+    exit 1
+}
 
 # fetch URL SHA256 [NAME]: the path of the download (NAME, or the last part of URL), fetched once and
 # checked every time.
@@ -50,7 +57,7 @@ fetch() {
     file=$DOWNLOADS/${3:-$(basename "${url%%\?*}")}
     if [ ! -f "$file" ]; then
         log "download $url"
-        curl -fsSL --retry 3 --retry-all-errors -o "$file.part" "$url"
+        curl -fsSL --retry 3 --retry-all-errors -o "$file.part" "$url" || fail "download of $url"
         mv "$file.part" "$file"
     fi
     echo "$sha  $file" | sha256sum -c --quiet - >&2 || { rm -f "$file"; fail "hash of $file"; }
