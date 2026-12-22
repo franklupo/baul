@@ -169,14 +169,31 @@ except Exception as e:
     errors.append(f"LLVM of llvm-mingw: {e}")
 
 # CVEs of the pinned versions, from NVD (5 requests in 30 s without a key: one every 7 s).
-mingw_version = None
+# The mingw-w64 of llvm-mingw, as its build script says, must be the commit versions.toml pins, and
+# that commit must follow the pinned release of mingw-w64 and no newer one: NVD knows mingw-w64 by its
+# releases.
+mingw = versions["llvm-mingw"]
 try:
-    # llvm-mingw names the mingw-w64 it built in its release notes; without it, the product as a whole.
-    notes = github(f"repos/mstorsjo/llvm-mingw/releases/tags/{versions['llvm-mingw']['version']}")["body"] or ""
-    if m := re.search(r"mingw-w64[^\d]{0,20}(v?\d+\.\d+(?:\.\d+)?)", notes):
-        mingw_version = m.group(1).lstrip("v")
+    script = get(f"https://api.github.com/repos/mstorsjo/llvm-mingw/contents/build-mingw-w64.sh?ref={mingw['version']}",
+                 "application/vnd.github.raw", github=True)
+    built = re.search(r"MINGW_W64_VERSION:=([0-9a-f]{40})", script).group(1)
+    if built != mingw["mingw_w64_commit"]:
+        errors.append(f"llvm-mingw {mingw['version']} was built with mingw-w64 {built[:12]}, "
+                      f"versions.toml says {mingw['mingw_w64_commit'][:12]}")
+    else:
+        follows = lambda tag: github(f"repos/mingw-w64/mingw-w64/compare/{tag}...{built}")["status"] in ("ahead", "identical")
+        if not follows("v" + mingw["mingw_w64_version"]):
+            errors.append(f"mingw-w64 {built[:12]} does not follow v{mingw['mingw_w64_version']}, as versions.toml says")
+        newer = [t["name"] for t in github("repos/mingw-w64/mingw-w64/tags?per_page=30")
+                 if re.fullmatch(r"v\d+\.\d+\.\d+", t["name"])
+                 and version_key(t["name"]) > version_key(mingw["mingw_w64_version"]) and follows(t["name"])]
+        if newer:
+            errors.append(f"mingw-w64 {built[:12]} follows {max(newer, key=version_key)}, "
+                          f"versions.toml says {mingw['mingw_w64_version']}")
 except Exception as e:
-    errors.append(f"mingw-w64 version: {e}")
+    errors.append(f"mingw-w64 of llvm-mingw: {e}")
+
+
 def since(what):
     """The release date WHAT reads, or the error that kept it from being read."""
     try:
@@ -222,9 +239,12 @@ queries = [
           ("LLVM " + versions["wasi-sdk"]["llvm_version"] + " (compiler-rt of wasi-sdk)", versions["wasi-sdk"]["llvm_version"],
            since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
       ]],
-    ("mingw-w64 " + (mingw_version or "(any)"), "virtualMatchString=cpe:2.3:a:mingw-w64_project:mingw-w64:" + (mingw_version or "*"),
-     ("cpe:2.3:a:mingw-w64_project:mingw-w64:", mingw_version) if mingw_version else None,
-     since(lambda: published("mstorsjo/llvm-mingw", versions["llvm-mingw"]["version"]))),
+    # NVD has mingw-w64 under two vendors, mingw-w64 and mingw.
+    *[(f"mingw-w64 {mingw['mingw_w64_version']} (master {mingw['mingw_w64_commit'][:12]})",
+       f"virtualMatchString=cpe:2.3:a:{vendor}:mingw-w64:" + mingw["mingw_w64_version"],
+       (f"cpe:2.3:a:{vendor}:mingw-w64:", mingw["mingw_w64_version"]),
+       since(lambda: published("mstorsjo/llvm-mingw", mingw["version"])))
+      for vendor in ("mingw-w64", "mingw")],
     ("wasi-libc", "keywordSearch=wasi-libc", None,
      since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
 ]

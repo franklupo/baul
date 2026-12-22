@@ -62,6 +62,10 @@ patches = "67219f0130ec7c876ac0b299046460fad31caabf:1d0be2e72b9d5bd16546b923aa8a
 version = "20261215"
 # The LLVM it was built with, so its compiler-rt builtins (build-llvm.sh, LLVM_VERSION): recipes/watch.py checks it.
 llvm_version = "23.1.8"
+# The mingw-w64 it built (build-mingw-w64.sh, MINGW_W64_VERSION), a commit of master, and the release
+# that commit follows, the version NVD knows: recipes/watch.py checks both.
+mingw_w64_commit = "6bbf64ca2c67b4571e8bd46024f6cdfe2f9c4875"
+mingw_w64_version = "14.0.0"
 url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz"
 sha256 = "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
 
