@@ -7,7 +7,9 @@
 #   - a musl commit after the pinned release that reads like a security fix and is not pinned yet;
 #   - a CVE that the NVD database matches against the pinned version of a component that ends up
 #     inside the programs (musl, mingw-w64, wasi-libc) or builds them (LLVM: clang, lld, compiler-rt),
-#     published after that version: an older one is known, and NVD matches old ones loosely. LLVM is
+#     published after that version and, when NVD gives version ranges, not only for older versions:
+#     an older one is known, and NVD matches old ones loosely. Without the date of the pinned release
+#     a component's CVEs are not checked, and "Checks that failed" says so. LLVM is
 #     three versions: ours, and those llvm-mingw and wasi-sdk built their compiler-rt with. musl's
 #     findings concern wasi-libc too, which carries musl's code.
 # It does not look at the C libraries Maola downloads, nor at libSystem, which macOS updates.
@@ -176,32 +178,61 @@ try:
 except Exception as e:
     errors.append(f"mingw-w64 version: {e}")
 def since(what):
+    """The release date WHAT reads, or the error that kept it from being read."""
     try:
-        return what()
+        return what(), None
     except Exception as e:
-        errors.append(f"release date: {e}")
-        return "0000-00-00"
+        return None, e
 
 
-# (name, query, published since); LLVM's CVEs of parts baul does not carry are left out.
+def ends_before(cve, prefix, pinned):
+    """Whether every version range NVD gives for the product of PREFIX (cpe:2.3:a:<vendor>:<product>:)
+    ends before PINNED: False when NVD gives none, or one that is open or reaches PINNED."""
+    ends = []
+    for config in cve.get("configurations", []):
+        for node in config.get("nodes", []):
+            for match in node.get("cpeMatch", []):
+                if not match.get("vulnerable") or not match.get("criteria", "").startswith(prefix):
+                    continue
+                exact = match["criteria"][len(prefix):].split(":")[0]
+                if "versionEndExcluding" in match:
+                    ends.append(version_key(match["versionEndExcluding"]) <= version_key(pinned))
+                elif "versionEndIncluding" in match:
+                    ends.append(version_key(match["versionEndIncluding"]) < version_key(pinned))
+                elif exact not in ("*", "-", ""):
+                    ends.append(version_key(exact) < version_key(pinned))
+                else:
+                    return False
+    return bool(ends) and all(ends)
+
+
+# (name, query, the cpe prefix and the pinned version for the ranges of NVD, published since): a CVE
+# published before the pinned release, or whose ranges all end before the pinned version, is left out;
+# so are LLVM's CVEs of parts baul does not carry. Without the release date the CVEs are not checked.
+musl = versions["musl"]["version"]
 queries = [
-    ("musl " + versions["musl"]["version"] + " (and wasi-libc)", "virtualMatchString=cpe:2.3:a:musl-libc:musl:" + versions["musl"]["version"],
-     since(lambda: released(versions["musl"]["url"]))),
-    ("LLVM " + versions["llvm"]["version"], "virtualMatchString=cpe:2.3:a:llvm:llvm:" + versions["llvm"]["version"],
-     since(lambda: published("llvm/llvm-project", "llvmorg-" + versions["llvm"]["version"]))),
-    ("LLVM " + versions["llvm-mingw"]["llvm_version"] + " (compiler-rt of llvm-mingw)",
-     "virtualMatchString=cpe:2.3:a:llvm:llvm:" + versions["llvm-mingw"]["llvm_version"],
-     since(lambda: published("mstorsjo/llvm-mingw", versions["llvm-mingw"]["version"]))),
-    ("LLVM " + versions["wasi-sdk"]["llvm_version"] + " (compiler-rt of wasi-sdk)",
-     "virtualMatchString=cpe:2.3:a:llvm:llvm:" + versions["wasi-sdk"]["llvm_version"],
-     since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
+    ("musl " + musl + " (and wasi-libc)", "virtualMatchString=cpe:2.3:a:musl-libc:musl:" + musl,
+     ("cpe:2.3:a:musl-libc:musl:", musl), since(lambda: released(versions["musl"]["url"]))),
+    *[(name, "virtualMatchString=cpe:2.3:a:llvm:llvm:" + version, ("cpe:2.3:a:llvm:llvm:", version), date)
+      for name, version, date in [
+          ("LLVM " + versions["llvm"]["version"], versions["llvm"]["version"],
+           since(lambda: published("llvm/llvm-project", "llvmorg-" + versions["llvm"]["version"]))),
+          ("LLVM " + versions["llvm-mingw"]["llvm_version"] + " (compiler-rt of llvm-mingw)", versions["llvm-mingw"]["llvm_version"],
+           since(lambda: published("mstorsjo/llvm-mingw", versions["llvm-mingw"]["version"]))),
+          ("LLVM " + versions["wasi-sdk"]["llvm_version"] + " (compiler-rt of wasi-sdk)", versions["wasi-sdk"]["llvm_version"],
+           since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
+      ]],
     ("mingw-w64 " + (mingw_version or "(any)"), "virtualMatchString=cpe:2.3:a:mingw-w64_project:mingw-w64:" + (mingw_version or "*"),
+     ("cpe:2.3:a:mingw-w64_project:mingw-w64:", mingw_version) if mingw_version else None,
      since(lambda: published("mstorsjo/llvm-mingw", versions["llvm-mingw"]["version"]))),
-    ("wasi-libc", "keywordSearch=wasi-libc",
+    ("wasi-libc", "keywordSearch=wasi-libc", None,
      since(lambda: published("WebAssembly/wasi-sdk", "wasi-sdk-" + versions["wasi-sdk"]["version"].split(".")[0]))),
 ]
 NOT_CARRIED = re.compile(r"\b(mlir|flang|lldb|libc\+\+|polly|openmp|bolt|clangd|clang-tidy|llvm-objdump|llvm-readobj)\b", re.I)
-for name, query, after in queries:
+for name, query, ranges, (after, error) in queries:
+    if after is None:
+        errors.append(f"NVD {name}: its CVEs were not checked, the release date could not be read ({error})")
+        continue
     try:
         data = json.loads(get("https://services.nvd.nist.gov/rest/json/cves/2.0?" + query + "&resultsPerPage=200"))
         for item in data.get("vulnerabilities", []):
@@ -210,7 +241,8 @@ for name, query, after in queries:
             score = next((m[0]["cvssData"]["baseScore"] for key in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30")
                           if (m := metrics.get(key))), "")
             text = next((d["value"] for d in cve.get("descriptions", []) if d["lang"] == "en"), "")
-            if cve.get("published", "")[:10] < after or (name.startswith("LLVM") and NOT_CARRIED.search(text)):
+            if cve.get("published", "")[:10] < after or (ranges and ends_before(cve, *ranges)) \
+                    or (name.startswith("LLVM") and NOT_CARRIED.search(text)):
                 continue
             text = re.sub(r"\s+", " ", text)[:160].replace("|", "/")
             cves.append(f"| {name} | [{cve['id']}](https://nvd.nist.gov/vuln/detail/{cve['id']}) | "
@@ -228,7 +260,7 @@ if fixes:
                "", "| Date | Commit | Title | CVE |", "|---|---|---|---|", *fixes, ""]
 if cves:
     report += ["## CVEs that NVD matches against the pinned versions", "",
-               "Published after the pinned release of each component.", "",
+               "Published after the pinned release of each component, and not only for versions before it.", "",
                "| Component | CVE | Published | CVSS | Description |", "|---|---|---|---|---|", *cves, ""]
 if errors:
     report += ["## Checks that failed", "", *[f"- {e}" for e in errors], ""]
