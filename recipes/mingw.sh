@@ -19,6 +19,8 @@ if [ ! -d "$src/$triple" ]; then
     rm -rf "$src"
     extract "$(fetch "$(version llvm-mingw url)" "$(version llvm-mingw sha256)")" "$src" \
         --exclude='*/bin/*' --exclude='*/share/*'
+    # Of share only the licenses of mingw-w64 (the same in every <triple>/share/mingw32).
+    extract "$(fetch "$(version llvm-mingw url)" "$(version llvm-mingw sha256)")" "$src" '*/share/mingw32/COPYING*'
 fi
 
 dest=$OUT/targets/$name/$triple
@@ -46,4 +48,6 @@ mkdir -p "$OUT/licenses/llvm-mingw"
 for file in "$src"/LICENSE* "$src"/COPYING*; do
     [ -f "$file" ] && cp "$file" "$OUT/licenses/llvm-mingw/"
 done
+mkdir -p "$OUT/licenses/mingw-w64"
+cp "$src/$triple"/share/mingw32/COPYING* "$OUT/licenses/mingw-w64/"
 log "mingw sysroot of $name in $dest"
